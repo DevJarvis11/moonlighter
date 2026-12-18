@@ -131,7 +131,7 @@ Prerequisites (Claude Code, before Task 11): clone the fork to `~/nightshift/wor
   - `nextQueued(db): Promise<WorkItem | null>`
   - `inProgress(db): Promise<WorkItem[]>`
   - `updateItem(db, id, patch: Partial<WorkItem>): Promise<void>`
-  - `saveCheckpoint(db, workItemId, workflowRunId, checkpoint): Promise<void>`
+  - `saveCheckpoint(db, workItemId, workflowRunId, checkpoint, meta: { phase: string; superstep: number }): Promise<void>` (the caller copies `phase` and `superstep` from the Omega checkpoint)
   - `latestCheckpoint(db, workItemId): Promise<{ workflowRunId: string; checkpoint: unknown } | null>`
   - `recordEvent(db, e): Promise<void>`
   - `startNight(db): Promise<string>`, with id format `YYYY-MM-DD-HHmm`
