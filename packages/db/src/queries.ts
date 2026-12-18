@@ -1,0 +1,102 @@
+import { eq, desc } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { nights, workItems, checkpoints, events } from "./schema.js";
+import type { SonarIssue } from "@moonlighter/shared";
+
+type Db = NodePgDatabase;
+
+export type WorkItem = typeof workItems.$inferSelect;
+
+export async function enqueueIssues(db: Db, nightId: string, issues: SonarIssue[]): Promise<number> {
+  if (issues.length === 0) return 0;
+
+  const rows = await db
+    .insert(workItems)
+    .values(
+      issues.map((issue) => ({
+        issueKey: issue.key,
+        rule: issue.rule,
+        file: issue.file,
+        line: issue.line,
+        message: issue.message,
+        effortMin: issue.effortMin,
+        nightId,
+      }))
+    )
+    .onConflictDoNothing({ target: workItems.issueKey })
+    .returning({ id: workItems.id });
+
+  return rows.length;
+}
+
+export async function nextQueued(db: Db): Promise<WorkItem | null> {
+  const rows = await db
+    .select()
+    .from(workItems)
+    .where(eq(workItems.status, "queued"))
+    .orderBy(workItems.id)
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function inProgress(db: Db): Promise<WorkItem[]> {
+  return db.select().from(workItems).where(eq(workItems.status, "in_progress"));
+}
+
+export async function updateItem(db: Db, id: number, patch: Partial<WorkItem>): Promise<void> {
+  await db
+    .update(workItems)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(eq(workItems.id, id));
+}
+
+export async function saveCheckpoint(
+  db: Db,
+  workItemId: number,
+  workflowRunId: string,
+  checkpoint: unknown,
+  meta: { phase: string; superstep: number }
+): Promise<void> {
+  await db.insert(checkpoints).values({
+    workItemId,
+    workflowRunId,
+    phase: meta.phase,
+    superstep: meta.superstep,
+    checkpoint,
+  });
+}
+
+export async function latestCheckpoint(
+  db: Db,
+  workItemId: number
+): Promise<{ workflowRunId: string; checkpoint: unknown } | null> {
+  const rows = await db
+    .select()
+    .from(checkpoints)
+    .where(eq(checkpoints.workItemId, workItemId))
+    .orderBy(desc(checkpoints.id))
+    .limit(1);
+  return rows[0] ? { workflowRunId: rows[0].workflowRunId, checkpoint: rows[0].checkpoint } : null;
+}
+
+export async function recordEvent(db: Db, e: { nightId: string; workItemId?: number | null; kind: string; data: unknown }): Promise<void> {
+  await db.insert(events).values({
+    nightId: e.nightId,
+    workItemId: e.workItemId ?? null,
+    kind: e.kind,
+    data: e.data,
+  });
+}
+
+export async function startNight(db: Db): Promise<string> {
+  const now = new Date();
+  const year = String(now.getFullYear());
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const hour = String(now.getHours()).padStart(2, "0");
+  const minute = String(now.getMinutes()).padStart(2, "0");
+  const id = `${year}-${month}-${day}-${hour}${minute}`;
+  
+  await db.insert(nights).values({ id, status: "running" });
+  return id;
+}
