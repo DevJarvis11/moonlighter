@@ -28,6 +28,7 @@ export interface Limits {
  * - "too many lines"
  * - "forbidden path: <p>"
  * - "suppression comment added"
+ * - "yield removed"
  * - "target file not changed"
  */
 export function checkDiff(
@@ -76,6 +77,33 @@ export function checkDiff(
       reasons.push("suppression comment added");
       break; // Only add once
     }
+  }
+
+  // Check: yield removed (more yield keywords removed than added)
+  // Lines starting with "-" (but not "---") and "+" (but not "+++")
+  // Count `yield` only in code part (strip trailing `#` comment first)
+  let yieldRemoved = 0;
+  let yieldAdded = 0;
+  for (const line of lines) {
+    if (line.startsWith("---") || line.startsWith("+++")) {
+      continue;
+    }
+    // Extract code part by stripping trailing `#` comment
+    const commentIndex = line.indexOf("#");
+    const codePart = commentIndex === -1 ? line : line.slice(0, commentIndex);
+    if (codePart.trim() === "") {
+      continue;
+    }
+    const yieldMatches = codePart.match(/\byield\b/g);
+    const yieldCount = yieldMatches ? yieldMatches.length : 0;
+    if (line.startsWith("-")) {
+      yieldRemoved += yieldCount;
+    } else if (line.startsWith("+")) {
+      yieldAdded += yieldCount;
+    }
+  }
+  if (yieldRemoved > yieldAdded) {
+    reasons.push("yield removed");
   }
 
   // Check: target file not changed

@@ -86,8 +86,9 @@ export async function diffSummary(
     }
   }
 
-  // Get the patch from staged changes
-  const patch = await git(wt, ["diff", "--cached"]);
+  // Get the patch from staged changes with 25 lines of context
+  // GLM 5 misreads 3-line-context diffs; with 25 lines it rejected every behavior-changing bake-off diff.
+  const patch = await git(wt, ["diff", "--cached", "-U25"]);
 
   return { files, added, removed, patch };
 }

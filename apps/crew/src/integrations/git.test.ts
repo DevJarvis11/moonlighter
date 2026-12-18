@@ -219,6 +219,29 @@ describe("git", () => {
       expect(diff.removed).toBe(0);
       expect(diff.patch).toContain("untracked.txt");
     });
+
+    it("patch includes 25 lines of context for change at line 30 of 60-line file", async () => {
+      const worktreeRoot = join(tempDir, "worktrees");
+      const issueKey = "test-context";
+      const wtPath = await ensureWorktree(cloneDir, worktreeRoot, issueKey, "main");
+
+      // Create a 60-line file
+      const lines = Array.from({ length: 60 }, (_, i) => `line${String(i + 1)}`);
+      await writeFile(join(wtPath, "sixty.txt"), lines.join("\n") + "\n");
+      await commitAll(wtPath, "Add sixty.txt");
+
+      // Modify line 30
+      lines[29] = "modified";
+      await writeFile(join(wtPath, "sixty.txt"), lines.join("\n") + "\n");
+
+      const diff = await diffSummary(wtPath);
+      expect(diff.files).toContain("sixty.txt");
+
+      // The patch should include line 5 (ctx line 25 lines before line 30)
+      // and line 55 (ctx line 25 lines after line 30)
+      expect(diff.patch).toContain(" line5"); // context lines are prefixed with space
+      expect(diff.patch).toContain(" line55"); // context lines are prefixed with space
+    });
   });
 
   describe("removeWorktree", () => {

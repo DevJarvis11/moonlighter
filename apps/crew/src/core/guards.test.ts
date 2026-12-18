@@ -261,6 +261,72 @@ describe("checkDiff", () => {
     expect(result.reasons).toContain("suppression comment added");
     expect(result.reasons).toContain("target file not changed");
   });
+
+  it("rejects yield removed (real example)", () => {
+    const diff = makeDiff({
+      files: ["src/main.py"],
+      added: 0,
+      removed: 2,
+      patch: `--- a/src/main.py
++++ b/src/main.py
+@@ -1,2 +1,0 @@
+-        # noinspection PyUnreachableCode,PyTypeChecker
+-        yield  # type: ignore[ty:invalid-yield]
+`,
+    });
+
+    const result = checkDiff(diff, {
+      targetFile: "src/main.py",
+      limits: makeLimits(),
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.reasons).toContain("yield removed");
+  });
+
+  it("does not reject when yield count unchanged (yield replaced with yield from)", () => {
+    const diff = makeDiff({
+      files: ["src/main.py"],
+      added: 1,
+      removed: 2,
+      patch: `--- a/src/main.py
++++ b/src/main.py
+@@ -1,2 +1,1 @@
+-        return
+-        yield
++        yield from ()
+`,
+    });
+
+    const result = checkDiff(diff, {
+      targetFile: "src/main.py",
+      limits: makeLimits(),
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.reasons).toHaveLength(0);
+  });
+
+  it("does not reject yield in removed comment", () => {
+    const diff = makeDiff({
+      files: ["src/main.py"],
+      added: 0,
+      removed: 1,
+      patch: `--- a/src/main.py
++++ b/src/main.py
+@@ -1,1 +1,0 @@
+-        # this mentions yield
+`,
+    });
+
+    const result = checkDiff(diff, {
+      targetFile: "src/main.py",
+      limits: makeLimits(),
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.reasons).toHaveLength(0);
+  });
 });
 
 // Use apps/crew/.test-tmp/ directory (gitignored) for test temp dirs
