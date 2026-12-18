@@ -1,0 +1,86 @@
+{
+    "total": 97,
+    "p": 33,
+    "ps": 3,
+    "paging": {
+        "pageIndex": 33,
+        "pageSize": 3,
+        "total": 97
+    },
+    "effortTotal": 2556,
+    "debtTotal": 2556,
+    "issues": [
+        {
+            "key": "AaKE9WJ8MiYttWTswFPe",
+            "rule": "python:S5332",
+            "severity": "MINOR",
+            "component": "DevJarvis11_streamlink:src/streamlink/plugins/swisstxt.py",
+            "project": "DevJarvis11_streamlink",
+            "line": 24,
+            "hash": "45920a41dbae1627ded9c3b7faeed7a7",
+            "textRange": {
+                "startLine": 24,
+                "endLine": 24,
+                "startOffset": 14,
+                "endOffset": 91
+            },
+            "flows": [],
+            "status": "OPEN",
+            "message": "Using HTTP protocol is insecure. Use HTTPS instead.",
+            "effort": "30min",
+            "debt": "30min",
+            "tags": [
+                "cryptography",
+                "cwe",
+                "former-hotspot"
+            ],
+            "creationDate": "2017-01-23T11:52:43+0000",
+            "updateDate": "2026-12-17T17:02:14+0000",
+            "type": "VULNERABILITY",
+            "organization": "devjarvis11",
+            "codeVariants": [],
+            "cleanCodeAttribute": "COMPLETE",
+            "cleanCodeAttributeCategory": "INTENTIONAL",
+            "impacts": [
+                {
+                    "softwareQuality": "SECURITY",
+                    "severity": "LOW"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "streamlink",
+            "internalTags": [],
+            "lastChangeAnalysisUuid": "d26c002c-1d98-4bf0-a708-24342ab715d1",
+            "lastChangeSource": "ANALYSIS",
+            "producer": "SCANNER"
+        }
+    ],
+    "components": [
+        {
+            "organization": "devjarvis11",
+            "key": "DevJarvis11_streamlink:src/streamlink/plugins/swisstxt.py",
+            "uuid": "AaKE9V-HMiYttWTswFGo",
+            "enabled": true,
+            "qualifier": "FIL",
+            "name": "swisstxt.py",
+            "longName": "src/streamlink/plugins/swisstxt.py",
+            "path": "src/streamlink/plugins/swisstxt.py"
+        },
+        {
+            "organization": "devjarvis11",
+            "key": "DevJarvis11_streamlink",
+            "uuid": "AaKE9CPWCs2rcS8AvAJl",
+            "enabled": true,
+            "qualifier": "TRK",
+            "name": "streamlink",
+            "longName": "streamlink"
+        }
+    ],
+    "organizations": [
+        {
+            "key": "devjarvis11",
+            "name": "Ankith M"
+        }
+    ],
+    "facets": []
+}

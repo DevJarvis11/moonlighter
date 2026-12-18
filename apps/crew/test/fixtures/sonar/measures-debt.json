@@ -1,0 +1,15 @@
+{
+    "component": {
+        "id": "AaKE9CPWCs2rcS8AvAJl",
+        "key": "DevJarvis11_streamlink",
+        "name": "streamlink",
+        "qualifier": "TRK",
+        "measures": [
+            {
+                "metric": "sqale_index",
+                "value": "675",
+                "bestValue": false
+            }
+        ]
+    }
+}

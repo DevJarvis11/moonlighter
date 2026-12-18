@@ -1,0 +1,68 @@
+{
+  "pullRequests": [
+    {
+      "key": "401",
+      "title": "Update Mise tool dependencies",
+      "branch": "renovate/mise-tool-dependencies",
+      "base": "master",
+      "status": {
+        "qualityGateStatus": "OK",
+        "bugs": 0,
+        "vulnerabilities": 0,
+        "codeSmells": 0
+      },
+      "analysisDate": "2026-12-18T03:47:04+0000",
+      "url": "https://github.com/SonarSource/ci-github-actions/pull/401",
+      "target": "master",
+      "commit": {
+        "sha": "6d29fdcbf2ded1b087373c2c194873689cdea992",
+        "author": {
+          "name": "renovate[bot]"
+        },
+        "date": "2026-12-18T03:45:05+0000",
+        "message": "Update Mise tool dependencies"
+      },
+      "contributors": [
+        {
+          "name": "renovate[bot]",
+          "login": "",
+          "avatar": ""
+        }
+      ],
+      "pullRequestUuidV1": "AaJdqa1IOy0_PU0WTo3Z",
+      "pullRequestId": "6797c92d-bf42-4215-b960-d70881105f78"
+    },
+    {
+      "key": "409",
+      "title": "BUILD-16828 Track grouped jfrog-cli updates and reject version drift",
+      "branch": "chore/julien-carsique-sonarsource/BUILD-16828-trackJfrogPins",
+      "base": "master",
+      "status": {
+        "qualityGateStatus": "OK",
+        "bugs": 0,
+        "vulnerabilities": 0,
+        "codeSmells": 0
+      },
+      "analysisDate": "2026-12-17T18:25:14+0000",
+      "url": "https://github.com/SonarSource/ci-github-actions/pull/409",
+      "target": "master",
+      "commit": {
+        "sha": "52c8181f0220a37dacb53f419bb0a6b4764ef36f",
+        "author": {
+          "name": "sonar-fabrik[bot]"
+        },
+        "date": "2026-12-17T18:23:01+0000",
+        "message": "BUILD-16828 Preserve mise scope and align jfrog pin validation"
+      },
+      "contributors": [
+        {
+          "name": "sonar-fabrik[bot]",
+          "login": "",
+          "avatar": ""
+        }
+      ],
+      "pullRequestUuidV1": "AaKFOKGDlShBeu0km2xt",
+      "pullRequestId": "e2b2824c-1dff-46c1-833d-20946f0097de"
+    }
+  ]
+}
