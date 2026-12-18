@@ -212,7 +212,7 @@ Prerequisites (Claude Code, before Task 11): clone the fork to `~/nightshift/wor
   - "Do not add suppression comments (NOSONAR, noqa, type: ignore)."
   - the test command
   - "If this issue cannot be fixed without changing behavior, make no change and explain why in one sentence."
-- `runTirion({ bin, promptFile, cwd, timeoutSec }): Promise<TirionResult>`, where `TirionResult = { status: "done"|"failed"|"retryable"|"cancelled"|"bad_command"; exitCode: number; finalText: string; inputTokens: number; outputTokens: number; raw?: unknown }`. It parses stdout as result-json with Zod, takes the tokens from the stderr summary line (`/([\d,]+) input and ([\d,]+) output tokens/`), and returns `failed` with `finalText: "unparseable result"` on bad JSON. It never throws.
+- `runTirion({ bin, promptFile, cwd, timeoutSec }): Promise<TirionResult>`, where `TirionResult = { status: "done"|"failed"|"retryable"|"cancelled"|"bad_command"; exitCode: number; finalText: string; inputTokens: number; outputTokens: number; costUsd: number; raw?: unknown }`. It parses stdout as result-json with Zod, takes tokens and cost from `usage.session` (`input_tokens`, `output_tokens`, `estimated_usd_micros` / 1e6; fixtures in `apps/crew/test/fixtures/tirion/`), falls back to the stderr summary line (`/([\d,]+) input and ([\d,]+) output tokens/`, `/\$([\d.]+)/`), and returns `failed` with `finalText: "unparseable result"` on bad JSON. It never throws.
 - `scripts/fake-tirion`: reads `--cd` and `--prompt @file`. Env `FAKE_TIRION_MODE=edit|noop|garbage|exit75|hang`. In `edit` mode it appends `# fixed` to the file named in the prompt and prints valid result-json.
 
 - [ ] **Step 1: Write failing tests:**
