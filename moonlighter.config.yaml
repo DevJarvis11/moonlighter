@@ -1,0 +1,54 @@
+target:
+  repoPath: "/home/ankith/nightshift/work/streamlink"
+  owner: "DevJarvis11"
+  repo: "streamlink"
+  baseBranch: "master"
+  sonarProjectKey: "DevJarvis11_streamlink"
+  sonarOrganization: "devjarvis11"
+  worktreeRoot: "/home/ankith/nightshift/worktrees"
+  testCommand:
+    - "uv"
+    - "run"
+    - "--frozen"
+    - "pytest"
+    - "-q"
+    - "-p"
+    - "no:cacheprovider"
+
+rules:
+  allow:
+    - "python:S4790"
+    - "python:S5863"
+    - "python:S1845"
+    - "python:S1763"
+  playbooks:
+    python:S4790: "Keep the same algorithm. Add `usedforsecurity=False` to the hashlib call (e.g. `hashlib.md5(data, usedforsecurity=False)`). Never switch algorithms: the remote side expects the same digest."
+    python:S1763: "If the unreachable code is a bare `yield` after `return` that exists to make the function a generator, replace both lines with `yield from ()`."
+    python:S5863: "Bind each side to its own variable first; do not change the values being compared."
+    python:S1845: "Rename the method (not the constant) and update every call site in the same file."
+
+limits:
+  maxFilesPerPr: 3
+  maxLinesPerPr: 40
+  maxAttempts: 3
+  maxEffortMinutes: 30
+  forbiddenPaths:
+    - ".github/**"
+    - "**/*.lock"
+    - "uv.lock"
+    - "pyproject.toml"
+    - "**/.env*"
+    - "**/*secret*"
+
+model:
+  id: "glm5"
+  name: "zai.glm-5"
+  baseUrl: "https://bedrock-mantle.ap-south-1.api.aws/v1"
+
+tirion:
+  bin: "tirion"
+  timeoutSec: 900
+
+polling:
+  intervalMs: 45000
+  gateTimeoutMs: 1200000
