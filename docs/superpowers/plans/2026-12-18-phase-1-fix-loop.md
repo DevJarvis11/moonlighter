@@ -156,7 +156,7 @@ Prerequisites (Claude Code, before Task 11): clone the fork to `~/nightshift/wor
 - `http.ts`: `sharedAgent` (an undici `Agent` with keep-alive) and `getJson(url, headers, fetchImpl = fetch): Promise<unknown>`. Non-2xx throws `HttpError { status, body }`.
 - `sonar.ts`: `createSonar(cfg: Config, fetchImpl = fetch)` returns:
   - `searchIssues(): Promise<SonarIssue[]>`: `api/issues/search`, `componentKeys`, `organization`, `resolved=false`, `ps=500`, all pages. `effort` "20min" → 20, "1h" → 60.
-  - `issueStatus(key): Promise<"OPEN"|"CONFIRMED"|"CLOSED"|"RESOLVED"|"REOPENED">`
+  - `issueStatus(key): Promise<"OPEN"|"CONFIRMED"|"CLOSED"|"RESOLVED"|"REOPENED">`: `api/issues/search?issues=<key>` (closed issues are included); an unknown key throws, never reports CLOSED
   - `prAnalyzed(prNumber, sha): Promise<boolean>`: `api/project_pull_requests/list`; true only when that PR has an `analysisDate` AND `commit.sha === sha` (the commit just pushed). A stale analysis from an earlier attempt must never count.
   - `gateStatus(prNumber): Promise<"OK"|"ERROR"|"NONE">`, with `conditions` for feedback
   - `waitForGate(prNumber, sha, opts: { intervalMs; timeoutMs; sleep?; now? }): Promise<{ result: "OK"|"ERROR"|"timeout"; conditions: unknown[] }>`
@@ -350,4 +350,4 @@ Prerequisites (Claude Code, before Task 11): clone the fork to `~/nightshift/wor
 
 ## Left for Phase 2 (not in this plan)
 
-STOP file, nightly $ budget (`OmegaSpendBudgetLedger`), PRs/hour limit, scheduler, post-merge full tests + auto-revert, Morning Report, `pnpm demo:pull-the-plug`, a wider rule allowlist (decide from the trial), lessons memory, and running Tirion via `SubagentSupervisor`.
+STOP file, nightly $ budget (`OmegaSpendBudgetLedger`), PRs/hour limit, scheduler, post-merge full tests + auto-revert, post-merge fix confirmation (after `master` is re-analyzed, `issueStatus(issueKey)` must be `CLOSED`; PR analyses report only new issues, so this cannot be checked before merge; a still-open issue becomes a Morning Report finding and a lesson), Morning Report, `pnpm demo:pull-the-plug`, a wider rule allowlist (decide from the trial), lessons memory, and running Tirion via `SubagentSupervisor`.
