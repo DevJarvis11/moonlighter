@@ -180,7 +180,7 @@ Prerequisites (Claude Code, before Task 11): clone the fork to `~/nightshift/wor
 **Interfaces:**
 - `git.ts`, all through `execFile("git", …)`, never a shell:
   - `ensureWorktree(repoPath, worktreeRoot, issueKey, base): Promise<string>`: reuses an existing worktree or branch `night/<key>`, otherwise creates it from `origin/<base>` after a `git fetch origin <base>`
-  - `diffSummary(wt): Promise<{ files: string[]; added: number; removed: number; patch: string }>`
+  - `diffSummary(wt): Promise<{ files: string[]; added: number; removed: number; patch: string }>`: the patch uses `-U25` (25 lines of context). A live test showed GLM 5 misreads 3-line-context diffs (it approved a removed `return` that makes a generator yield `None`); with 25 lines it rejected every behavior-changing bake-off diff.
   - `commitAll(wt, message): Promise<string | null>`: returns the sha, or null when there's nothing to commit
   - `pushBranch(wt, branch, ghToken): Promise<void>`: refuses unless `branch.startsWith("night/")`; pushes over HTTPS with the token in an `http.extraheader`, never in the URL
   - `headSha(wt): Promise<string>`: `git rev-parse HEAD` (after a crash between commit and push, `commitAll` returns null, so the workflow reads the sha it must push and gate on from here)
@@ -248,6 +248,7 @@ Prerequisites (Claude Code, before Task 11): clone the fork to `~/nightshift/wor
   - `"forbidden path: <p>"`
   - `"suppression comment added"`: an added line matches `/NOSONAR|noqa|type:\s*ignore/`
   - `"target file not changed"`
+  - `"yield removed"`: the removed lines contain more `yield` keywords (`/\byield\b/`, outside comments) than the added lines. Removing a `yield` turns a generator into a plain function; a live test showed the reviewer agent can miss this (Mistral's S1763 "fix"), so it is checked deterministically.
 - `runTests(wt, testCommand, timeoutMs): Promise<{ passed: boolean; tail: string }>`
 
 - [ ] **Step 1: Write failing tests:** one per reason, plus `accepts a one-line fix in the target file`
