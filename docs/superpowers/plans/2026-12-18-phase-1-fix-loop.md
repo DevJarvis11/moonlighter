@@ -40,7 +40,7 @@
 
 ## How a task is executed (Claude Code → Tirion)
 
-For each task N, Claude Code writes `.tirion/task-N.md` (gitignored) with this content and runs Tirion from `~/nightshift/moonlighter` with the `.env` loaded:
+For each task N, Claude Code writes `.prompts/task-N.md` (gitignored; `.tirion/` is Tirion's protected folder) with this content and runs Tirion from `~/nightshift/moonlighter` with the `.env` loaded:
 
 ```text
 Implement Task N of docs/superpowers/plans/2026-12-18-phase-1-fix-loop.md exactly.
@@ -49,6 +49,7 @@ Follow the steps in order: write the failing test, run it and see it fail, imple
 Use exactly the file paths, names and signatures in the task's Interfaces block.
 Do not modify files outside the task's Files list. Do not commit. Do not add dependencies beyond those the task names.
 Commands you may run: pnpm install, pnpm -w test, pnpm -w lint, pnpm -w typecheck, pnpm --filter <pkg> test, docker compose up -d db.
+Work autonomously through every step in this one turn: create the files with your edit tools, run the commands, and fix failures. Do not stop to announce what you will do next, and do not end your turn until the task's tests pass, or until you hit a blocker you cannot resolve (then say exactly what blocked you).
 When done, reply with the list of files changed and the final test output.
 ```
 
@@ -70,7 +71,7 @@ Prerequisites (Claude Code, before Task 11): clone the fork to `~/nightshift/wor
 - Create: `packages/shared/{package.json,tsconfig.json,src/index.ts,src/index.test.ts}`, `packages/db/package.json`, `apps/crew/package.json` (with `tsconfig.json` each)
 
 **Interfaces:**
-- Produces: workspace packages `@moonlighter/shared`, `@moonlighter/db`, `@moonlighter/crew`. Root scripts `lint`, `typecheck`, `test`, `test:coverage` run through Turbo. `.gitignore` covers `node_modules`, `dist`, `.env`, `.tirion/`, `coverage`, `runs/*.jsonl.tmp`.
+- Produces: workspace packages `@moonlighter/shared`, `@moonlighter/db`, `@moonlighter/crew`. Root scripts `lint`, `typecheck`, `test`, `test:coverage` run through Turbo. `.gitignore` covers `node_modules`, `dist`, `.env`, `.prompts/`, `.tirion/`, `coverage`, `runs/*.jsonl.tmp`.
 
 - [ ] **Step 1: Write the failing test** `packages/shared/src/index.test.ts`: `it("exports VERSION", () => expect(VERSION).toBe("0.1.0"))`
 - [ ] **Step 2: Run** `pnpm -w test`. Expected: FAIL, `VERSION` not exported.
@@ -156,15 +157,16 @@ Prerequisites (Claude Code, before Task 11): clone the fork to `~/nightshift/wor
 - `sonar.ts`: `createSonar(cfg: Config, fetchImpl = fetch)` returns:
   - `searchIssues(): Promise<SonarIssue[]>`: `api/issues/search`, `componentKeys`, `organization`, `resolved=false`, `ps=500`, all pages. `effort` "20min" → 20, "1h" → 60.
   - `issueStatus(key): Promise<"OPEN"|"CONFIRMED"|"CLOSED"|"RESOLVED"|"REOPENED">`
-  - `prAnalyzed(prNumber): Promise<boolean>`: `api/project_pull_requests/list`; true when that PR has an `analysisDate`
+  - `prAnalyzed(prNumber, sha): Promise<boolean>`: `api/project_pull_requests/list`; true only when that PR has an `analysisDate` AND `commit.sha === sha` (the commit just pushed). A stale analysis from an earlier attempt must never count.
   - `gateStatus(prNumber): Promise<"OK"|"ERROR"|"NONE">`, with `conditions` for feedback
-  - `waitForGate(prNumber, opts: { intervalMs; timeoutMs; sleep?; now? }): Promise<{ result: "OK"|"ERROR"|"timeout"; conditions: unknown[] }>`
+  - `waitForGate(prNumber, sha, opts: { intervalMs; timeoutMs; sleep?; now? }): Promise<{ result: "OK"|"ERROR"|"timeout"; conditions: unknown[] }>`
   - `debtMinutes(): Promise<number>`: the `sqale_index` measure
 - Base URL `https://sonarcloud.io/`, header `Authorization: Bearer <sonarToken>`.
 
 - [ ] **Step 1: Write failing tests** with an injected `fetchImpl` serving the fixtures:
   - `searchIssues pages and maps effort`
   - `waitForGate returns OK once analyzed`
+  - `waitForGate ignores an analysis of a different sha`: the fixture PR has sha A; waiting for sha B times out
   - `waitForGate times out to "timeout"`: never analyzed; fake clock; result `timeout`
   - `gateStatus ERROR returns conditions`
 - [ ] **Step 2–4:** run, implement, run. Expected: FAIL then PASS.
