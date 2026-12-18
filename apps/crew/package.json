@@ -24,6 +24,7 @@
   "dependencies": {
     "@moonlighter/shared": "workspace:*",
     "pino": "^10.4.0",
-    "undici": "^8.14.1"
+    "undici": "^8.14.1",
+    "zod": "^4.6.7"
   }
 }

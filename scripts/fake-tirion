@@ -1,0 +1,240 @@
+#!/usr/bin/env node
+/**
+ * Fake Tirion executable for testing.
+ * 
+ * Simulates various Tirion behaviors based on FAKE_TIRION_MODE env var:
+ * - edit (default): Append "# fixed" to the file named in the prompt's "File:" line,
+ *   print valid result-json, exit 0
+ * - noop: Print valid result-json, change nothing, exit 0
+ * - noop-with-usage: Print result-json with usage.session, exit 0
+ * - edit-stderr-tokens: Print result-json without usage, but include stderr token summary
+ * - garbage: Print "not json", exit 0
+ * - exit1: Exit 1
+ * - exit2: Exit 2
+ * - exit3: Exit 3
+ * - exit75: Exit 75
+ * - hang: Sleep forever (for timeout testing)
+ * - env: Print env var presence for GH_TOKEN, SONAR_TOKEN, DATABASE_URL, AWS_BEARER_TOKEN_BEDROCK
+ */
+
+import { readFileSync, appendFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+const mode = process.env.FAKE_TIRION_MODE || "edit";
+
+// Parse args for --cd and --prompt @file
+let cwd = process.cwd();
+let promptFile = null;
+
+for (let i = 0; i < process.argv.length; i++) {
+  var arg = process.argv[i];
+  if (arg === "--cd" && i + 1 < process.argv.length) {
+    cwd = process.argv[++i];
+  }
+  if (arg === "--prompt" && i + 1 < process.argv.length) {
+    var next = process.argv[++i];
+    if (next.startsWith("@")) {
+      promptFile = resolve(cwd, next.slice(1));
+    } else {
+      promptFile = resolve(cwd, next);
+    }
+  }
+}
+
+// Helper to find "File: <path>" line in prompt
+function extractFilePathFromPrompt(prompt) {
+  var lines = prompt.split("\n");
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    var match = line.match(/^File:\s*(.+)$/);
+    if (match) {
+      return match[1].trim();
+    }
+  }
+  return null;
+}
+
+// Generate a valid result-json
+function makeResultJson(overrides) {
+  var base = {
+    schema_version: 1,
+    session_id: "sess_fake_" + Math.random().toString(36).slice(2),
+    outcome: {
+      status: "completed",
+    },
+    exit_code: 0,
+    exit_classification: "success",
+    turn_ids: ["turn-1"],
+    final_text: "Task completed successfully. Files changed: test.py",
+    stop_reason: "end_turn",
+    tools: { calls: 1, successes: 1, errors: 0, denials: 0 },
+    permissions: { mode: "fail-on-ask", auto_approved: 0, denied: 0 },
+    usage: { session: {} },
+    provider: "openai_compatible",
+    configured_model: "zai.glm-5",
+    effective_model: "zai.glm-5",
+  };
+  
+  // Handle overrides
+  if (overrides) {
+    Object.keys(overrides).forEach(function(key) {
+      base[key] = overrides[key];
+    });
+  }
+  
+  // Set usage based on mode
+  if (mode === "noop-with-usage" || (overrides && overrides.usage)) {
+    base.usage = overrides && overrides.usage ? overrides.usage : {
+      session: {
+        input_tokens: 1234,
+        output_tokens: 567,
+        estimated_usd_micros: 3515,
+      },
+    };
+  }
+  
+  return JSON.stringify(base);
+}
+
+// Stderr summary line like Tirion's
+function stderrSummary(input, output, cost) {
+  var costStr = cost.toFixed(4);
+  return "Session used " + input.toLocaleString() + " input and " + output.toLocaleString() + " output tokens ($" + costStr + ")";
+}
+
+// Main behavior based on mode
+var stdout = "";
+var stderr = "";
+var exitCode = 0;
+
+if (mode === "edit") {
+  // Edit the file in the prompt and print result-json
+  if (promptFile) {
+    try {
+      var prompt = readFileSync(promptFile, "utf-8");
+      var filePath = extractFilePathFromPrompt(prompt);
+      if (filePath) {
+        var fullPath = resolve(cwd, filePath);
+        appendFileSync(fullPath, "\n# fixed\n");
+        stdout = makeResultJson({
+          final_text: "Edited " + filePath + " and fixed",
+          usage: {
+            session: {
+              input_tokens: 1234,
+              output_tokens: 567,
+              estimated_usd_micros: 3500,
+            },
+          },
+        });
+        stderr = stderrSummary(1234, 567, 0.0035);
+      } else {
+        stdout = makeResultJson({ final_text: "No file to edit" });
+      }
+    } catch (err) {
+      stderr = "Error reading prompt: " + err;
+      stdout = makeResultJson({ final_text: stderr });
+    }
+  } else {
+    stdout = makeResultJson({ final_text: "No prompt file" });
+  }
+} else if (mode === "noop") {
+  stdout = makeResultJson({
+    final_text: "No operation performed",
+    usage: {
+      session: {
+        input_tokens: 1234,
+        output_tokens: 567,
+        estimated_usd_micros: 3500,
+      },
+    },
+  });
+} else if (mode === "noop-with-usage") {
+  stdout = makeResultJson({
+    final_text: "No operation performed",
+    usage: {
+      session: {
+        input_tokens: 2924,
+        output_tokens: 149,
+        estimated_usd_micros: 3515,
+      },
+    },
+  });
+} else if (mode === "edit-stderr-tokens") {
+  // Normal edit but usage.session is empty, tokens only in stderr summary
+  if (promptFile) {
+    try {
+      var prompt = readFileSync(promptFile, "utf-8");
+      var filePath = extractFilePathFromPrompt(prompt);
+      if (filePath) {
+        var fullPath = resolve(cwd, filePath);
+        appendFileSync(fullPath, "\n# fixed\n");
+        stdout = makeResultJson({
+          final_text: "Edited " + filePath,
+          usage: { session: {} }, // No usage in json
+        });
+        stderr = stderrSummary(5432, 987, 0.0072);
+      } else {
+        stdout = makeResultJson();
+      }
+    } catch (err) {
+      stderr = String(err);
+      stdout = makeResultJson({ final_text: stderr });
+    }
+  } else {
+    stdout = makeResultJson();
+  }
+} else if (mode === "garbage") {
+  stdout = "not json";
+  stderr = "Failed to parse output";
+  exitCode = 0;
+} else if (mode === "exit1") {
+  exitCode = 1;
+  stderr = "Tirion failed";
+  stdout = JSON.stringify({
+    schema_version: 1,
+    outcome: { status: "failed" },
+    exit_code: 1,
+    final_text: "Failed due to error",
+  });
+} else if (mode === "exit2") {
+  exitCode = 2;
+  stderr = "Bad command";
+} else if (mode === "exit3") {
+  exitCode = 3;
+  stderr = "Unknown name";
+} else if (mode === "exit75") {
+  exitCode = 75;
+  stderr = "Provider connection lost";
+} else if (mode === "hang") {
+  // Sleep forever - test will timeout
+  // Use Atomics.wait to block synchronously
+  var buf = new Int32Array(new SharedArrayBuffer(4));
+  Atomics.wait(buf, 0, 0, 60000); // Wait up to 60s (should be killed before)
+  // If we get here (shouldn't), exit 0
+  stdout = makeResultJson();
+} else if (mode === "env") {
+  // Report presence of specific env vars
+  var vars = ["GH_TOKEN", "SONAR_TOKEN", "DATABASE_URL", "AWS_BEARER_TOKEN_BEDROCK"];
+  var present = vars.map(function(v) {
+    var has = process.env[v] != null ? "present" : "absent";
+    return v + "=" + has;
+  });
+  present.push("File: env-check.txt");
+  stdout = makeResultJson({
+    final_text: present.join("\n"),
+  });
+  stderr = stderrSummary(100, 50, 0.0001);
+} else {
+  stderr = "Unknown mode: " + mode;
+  exitCode = 1;
+}
+
+// Write outputs
+if (stderr) {
+  process.stderr.write(stderr + "\n");
+}
+if (stdout) {
+  process.stdout.write(stdout + "\n");
+}
+
+process.exit(exitCode);
