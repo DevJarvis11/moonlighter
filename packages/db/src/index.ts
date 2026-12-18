@@ -1,6 +1,6 @@
 export { createDb, migrate } from "./client.js";
 export { nights, workItems, checkpoints, events } from "./schema.js";
-export type { WorkItem } from "./queries.js";
+export type { WorkItem, Db } from "./queries.js";
 export {
   enqueueIssues,
   nextQueued,
@@ -10,4 +10,6 @@ export {
   latestCheckpoint,
   recordEvent,
   startNight,
+  knownKeys,
+  activeFiles,
 } from "./queries.js";

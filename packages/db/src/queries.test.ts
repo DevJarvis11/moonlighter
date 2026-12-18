@@ -8,8 +8,12 @@ import {
   saveCheckpoint,
   latestCheckpoint,
   startNight,
+  knownKeys,
+  activeFiles,
 } from "./queries.js";
 import type { SonarIssue } from "@moonlighter/shared";
+import { eq } from "drizzle-orm";
+import { workItems } from "./schema.js";
 
 const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ??
@@ -195,7 +199,91 @@ describe("db queries", () => {
       expect(updated[0].updatedAt.getTime()).toBeGreaterThan(originalUpdatedAt.getTime());
     });
   });
-});
 
-import { eq } from "drizzle-orm";
-import { workItems } from "./schema.js";
+  describe("knownKeys", () => {
+    it("returns all issue keys from work_items", async () => {
+      const nightId = await startNight(db);
+      await enqueueIssues(db, nightId, [
+        {
+          key: "ISSUE-1",
+          rule: "python:S4790",
+          component: "foo",
+          file: "src/main.py",
+          line: 42,
+          message: "Use secure hash",
+          effortMin: 5,
+          severity: "MAJOR",
+        },
+        {
+          key: "ISSUE-2",
+          rule: "python:S1763",
+          component: "foo",
+          file: "src/util.py",
+          line: 10,
+          message: "Remove unreachable",
+          effortMin: 2,
+          severity: "MINOR",
+        },
+      ]);
+
+      const keys = await knownKeys(db);
+      expect(keys).toBeInstanceOf(Set);
+      expect(keys.has("ISSUE-1")).toBe(true);
+      expect(keys.has("ISSUE-2")).toBe(true);
+      expect(keys.has("ISSUE-3")).toBe(false);
+    });
+  });
+
+  describe("activeFiles", () => {
+    it("returns files of queued or in_progress items", async () => {
+      const nightId = await startNight(db);
+      await enqueueIssues(db, nightId, [
+        {
+          key: "ISSUE-1",
+          rule: "python:S4790",
+          component: "foo",
+          file: "src/main.py",
+          line: 42,
+          message: "Use secure hash",
+          effortMin: 5,
+          severity: "MAJOR",
+        },
+        {
+          key: "ISSUE-2",
+          rule: "python:S1763",
+          component: "foo",
+          file: "src/util.py",
+          line: 10,
+          message: "Remove unreachable",
+          effortMin: 2,
+          severity: "MINOR",
+        },
+        {
+          key: "ISSUE-3",
+          rule: "python:S5863",
+          component: "foo",
+          file: "src/helper.py",
+          line: 5,
+          message: "Use of dict key in dict",
+          effortMin: 3,
+          severity: "MAJOR",
+        },
+      ]);
+
+      // ISSUE-1: queued
+      // ISSUE-2: select by key and mark in_progress
+      const [item2] = await db.select().from(workItems).where(eq(workItems.issueKey, "ISSUE-2"));
+      await updateItem(db, item2.id, { status: "in_progress" });
+
+      // ISSUE-3: mark as merged (not active)
+      const [item3] = await db.select().from(workItems).where(eq(workItems.issueKey, "ISSUE-3"));
+      await updateItem(db, item3.id, { status: "merged" });
+
+      const files = await activeFiles(db);
+      expect(files).toBeInstanceOf(Set);
+      expect(files.has("src/main.py")).toBe(true); // queued
+      expect(files.has("src/util.py")).toBe(true); // in_progress
+      expect(files.has("src/helper.py")).toBe(false); // merged
+    });
+  });
+});

@@ -1,9 +1,9 @@
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, or } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { nights, workItems, checkpoints, events } from "./schema.js";
 import type { SonarIssue } from "@moonlighter/shared";
 
-type Db = NodePgDatabase;
+export type Db = NodePgDatabase;
 
 export type WorkItem = typeof workItems.$inferSelect;
 
@@ -99,4 +99,27 @@ export async function startNight(db: Db): Promise<string> {
   
   await db.insert(nights).values({ id, status: "running" });
   return id;
+}
+
+/**
+ * Get all known issue keys from work_items table.
+ * Used by scout to avoid re-queuing known issues.
+ */
+export async function knownKeys(db: Db): Promise<Set<string>> {
+  const rows = await db
+    .select({ issueKey: workItems.issueKey })
+    .from(workItems);
+  return new Set(rows.map((r) => r.issueKey));
+}
+
+/**
+ * Get files of items that are still queued or in_progress.
+ * Used by scout to avoid queuing a second issue for a file.
+ */
+export async function activeFiles(db: Db): Promise<Set<string>> {
+  const rows = await db
+    .select({ file: workItems.file })
+    .from(workItems)
+    .where(or(eq(workItems.status, "queued"), eq(workItems.status, "in_progress")));
+  return new Set(rows.map((r) => r.file));
 }

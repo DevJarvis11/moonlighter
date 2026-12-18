@@ -190,6 +190,9 @@ importers:
 
   apps/crew:
     dependencies:
+      '@moonlighter/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@moonlighter/shared':
         specifier: workspace:*
         version: link:../../packages/shared
