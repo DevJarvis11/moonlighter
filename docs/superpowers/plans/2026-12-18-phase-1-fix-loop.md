@@ -229,7 +229,7 @@ Prerequisites (Claude Code, before Task 11): clone the fork to `~/nightshift/wor
 
 **Interfaces:**
 - `selectCandidates(issues: SonarIssue[], ctx: { allow: string[]; forbidden: string[]; maxEffortMinutes: number; openPrFiles: Set<string>; known: Set<string> }): SonarIssue[]`. A pure function. It keeps an issue only if its rule is allowed, its file matches no forbidden glob, its effort ≤ max, its file has no open crew PR, and its key isn't known. At most one issue per file per night. Sort: severity `BLOCKER > CRITICAL > MAJOR > MINOR > INFO`, then effort ascending, then key.
-- `scout(deps: { sonar; github; db; cfg; nightId; log }): Promise<{ found: number; queued: number }>`
+- `scout(deps: { sonar; github; db; cfg; nightId; log }): Promise<{ found: number; queued: number }>`: `known` = every issueKey already in `work_items` (`knownKeys(db): Promise<Set<string>>`), and files of items still `queued`/`in_progress` (`activeFiles(db): Promise<Set<string>>`) are added to `openPrFiles`, so a resumed night never queues a second issue for a file. Both queries are added to `packages/db/src/queries.ts` in this task. Globs use Node's built-in `path.matchesGlob`.
 
 - [ ] **Step 1: Write failing tests:** `filters by allowlist and forbidden paths`, `skips files with an open PR`, `one issue per file`, `ranks by severity then effort`
 - [ ] **Step 2–4:** run, implement, run.
