@@ -5,7 +5,7 @@ const sharedAgent = new Agent({ keepAliveTimeout: 60000 });
 
 export type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; signal: AbortSignal; dispatcher?: unknown }
+  init: { method: string; headers: Record<string, string>; signal: AbortSignal; dispatcher?: unknown; body?: string }
 ) => Promise<{ ok: boolean; status: number; text: () => Promise<string>; json: () => Promise<unknown> }>;
 
 /** Minimal mock fetch for testing; matches FetchLike shape. */
@@ -39,6 +39,41 @@ export async function getJson(
   if (!response.ok) {
     const body = await response.text();
     throw new HttpError(response.status, body);
+  }
+  return response.json();
+}
+
+/**
+ * Perform a request and return parsed JSON.
+ * Non-2xx responses throw HttpError.
+ * Returns null for 204 No Content responses.
+ */
+export async function requestJson(
+  method: string,
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  fetchImpl: FetchLike = undiciFetch as FetchLike
+): Promise<unknown> {
+  // Add Content-Type header when sending a body
+  const requestHeaders = body !== undefined
+    ? { ...headers, "Content-Type": "application/json" }
+    : headers;
+
+  const response = await fetchImpl(url, {
+    method,
+    headers: requestHeaders,
+    signal: AbortSignal.timeout(30_000),
+    dispatcher: sharedAgent,
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  if (!response.ok) {
+    const responseText = await response.text();
+    throw new HttpError(response.status, responseText);
+  }
+  // 204 No Content returns null instead of parsing JSON
+  if (response.status === 204) {
+    return null;
   }
   return response.json();
 }

@@ -6,3 +6,4 @@ dist/
 coverage/
 runs/*.jsonl.tmp
 .turbo/
+.test-tmp/
