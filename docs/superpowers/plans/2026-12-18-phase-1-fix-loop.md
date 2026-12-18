@@ -183,6 +183,7 @@ Prerequisites (Claude Code, before Task 11): clone the fork to `~/nightshift/wor
   - `diffSummary(wt): Promise<{ files: string[]; added: number; removed: number; patch: string }>`
   - `commitAll(wt, message): Promise<string | null>`: returns the sha, or null when there's nothing to commit
   - `pushBranch(wt, branch, ghToken): Promise<void>`: refuses unless `branch.startsWith("night/")`; pushes over HTTPS with the token in an `http.extraheader`, never in the URL
+  - `headSha(wt): Promise<string>`: `git rev-parse HEAD` (after a crash between commit and push, `commitAll` returns null, so the workflow reads the sha it must push and gate on from here)
   - `removeWorktree(repoPath, wt): Promise<void>`
 - `github.ts`: `createGitHub(cfg, fetchImpl = fetch)`, REST `https://api.github.com`, bearer `ghToken`:
   - `findPr(branch): Promise<{ number; state; merged } | null>`
