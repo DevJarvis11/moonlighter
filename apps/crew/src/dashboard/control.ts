@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, openSync, unlinkSync, writeFileSync, readFileSync, closeSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
+import process from "node:process";
 
 export type RunState = "idle" | "running" | "stopping" | "interrupted";
 export type RunSource = "dashboard" | "terminal" | null;
@@ -40,11 +41,22 @@ export class ControlError extends Error {
   }
 }
 
+export function buildRunCommand(repoRoot: string, args: string[]): { command: string; args: string[] } {
+  const tsxCliPath = join(repoRoot, "node_modules", "tsx", "dist", "cli.mjs");
+  const mainPath = join(repoRoot, "apps", "crew", "src", "main.ts");
+  // Remove the leading "crew" argument if present
+  const rest = args.length > 0 && args[0] === "crew" ? args.slice(1) : args;
+  return {
+    command: process.execPath,
+    args: [tsxCliPath, mainPath, ...rest],
+  };
+}
+
 function isOursAndAlive(deps: ControlDeps, pid: number): boolean {
   if (!deps.isPidAlive(pid)) return false;
   const cmdline = deps.readCmdline(pid);
   if (cmdline === null) return false;
-  return cmdline.includes("crew") && cmdline.includes(" run");
+  return cmdline.includes("main.ts") && cmdline.includes(" run");
 }
 
 function formatLocalTime(d: Date): string {
@@ -246,10 +258,16 @@ export function defaultControlDeps(repoRoot: string, defaults: { hours: number; 
     consoleDir: join(repoRoot, "runs"),
     defaults,
     spawnRun: (args: string[], logPath: string) => {
+      const tsxCliPath = join(repoRoot, "node_modules", "tsx", "dist", "cli.mjs");
+      if (!existsSync(tsxCliPath)) {
+        throw new ControlError(409, "tsx is not installed. Run pnpm install.");
+      }
+      const mainPath = join(repoRoot, "apps", "crew", "src", "main.ts");
+      const rest = args.length > 0 && args[0] === "crew" ? args.slice(1) : args;
       mkdirSync(dirname(logPath), { recursive: true });
       const fd = openSync(logPath, "a");
       try {
-        const child = spawn("pnpm", args, {
+        const child = spawn(process.execPath, [tsxCliPath, mainPath, ...rest], {
           cwd: repoRoot,
           detached: true,
           stdio: ["ignore", fd, fd],

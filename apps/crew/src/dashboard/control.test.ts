@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { createRunController, ControlError, ControlDeps } from "./control.js";
+import { createRunController, ControlError, ControlDeps, buildRunCommand } from "./control.js";
 import { existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import process from "node:process";
 
 describe("createRunController", () => {
   let tmpDir: string;
@@ -27,7 +28,7 @@ describe("createRunController", () => {
         return { pid };
       },
       isPidAlive: (pid: number) => spawnedPids.includes(pid),
-      readCmdline: (pid: number) => spawnedPids.includes(pid) ? "pnpm crew run" : null,
+      readCmdline: (pid: number) => spawnedPids.includes(pid) ? `${process.execPath} ${join(tmpDir, "node_modules", "tsx", "dist", "cli.mjs")} ${join(tmpDir, "apps", "crew", "src", "main.ts")} run` : null,
       killGroup: (pid: number) => {
         const idx = spawnedPids.indexOf(pid);
         if (idx >= 0) spawnedPids.splice(idx, 1);
@@ -371,5 +372,34 @@ describe("cmdline parsing", () => {
       }
     }
     expect(match).toBe(false);
+  });
+});
+
+describe("buildRunCommand", () => {
+  it("returns process.execPath as command", () => {
+    const result = buildRunCommand("/repo", ["crew", "run", "--hours", "7"]);
+    expect(result.command).toBe(process.execPath);
+  });
+
+  it("args start with tsx cli path and main.ts", () => {
+    const result = buildRunCommand("/repo", ["crew", "run", "--hours", "7"]);
+    expect(result.args[0]).toBe(join("/repo", "node_modules", "tsx", "dist", "cli.mjs"));
+    expect(result.args[1]).toBe(join("/repo", "apps", "crew", "src", "main.ts"));
+  });
+
+  it("args contain 'run' but not 'crew' as a separate element", () => {
+    const result = buildRunCommand("/repo", ["crew", "run", "--hours", "7", "--budget", "6"]);
+    expect(result.args).toContain("run");
+    expect(result.args).not.toContain("crew");
+    expect(result.args).toContain("--hours");
+    expect(result.args).toContain("7");
+    expect(result.args).toContain("--budget");
+    expect(result.args).toContain("6");
+  });
+
+  it("handles args without leading crew", () => {
+    const result = buildRunCommand("/repo", ["run", "--hours", "7"]);
+    expect(result.args).toContain("run");
+    expect(result.args).not.toContain("crew");
   });
 });

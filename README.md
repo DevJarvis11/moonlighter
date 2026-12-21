@@ -248,6 +248,21 @@ pnpm crew dashboard                             # Mission Control on http://127.
 touch STOP                                      # ask the crew to stop after the current step
 ```
 
+The same commands through `make` (run `make` alone to list them):
+
+```bash
+make setup                  # pnpm install, start Postgres, create .env from the example
+make dashboard              # Mission Control on http://127.0.0.1:4646 (Start, Stop and Pull the plug are in the page)
+make night HOURS=7 BUDGET=6 # start a night in this terminal
+make stop                   # stop after the current step (writes STOP)
+make resume                 # continue an interrupted night from its last checkpoint
+make scout                  # preview the queue; changes nothing
+make report                 # Morning Report for the latest night (NIGHT=<id> for another)
+make verify NIGHT=<id>      # check a night's log covers 6 hours
+make demo                   # crash-and-resume demo with fakes: no keys, no cost
+make check                  # lint, typecheck, tests
+```
+
 ## Morning Report and Mission Control
 
 **The Night Shift Gazette.** After a night, `pnpm crew report` writes `reports/<night>.html` and `.md`. The facts (what merged, what was parked and why, incidents, debt before and after, spend against the budget) come straight from the database. Only the headline and the lessons are written by the Night Editor, an Omega agent that is given those facts and nothing else. If its answer doesn't validate, a fixed template is used. Items are counted by what happened to them *that night*, so a fix parked tonight and merged tomorrow shows up correctly in both reports.
