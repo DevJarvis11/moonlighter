@@ -70,6 +70,8 @@ describe("buildDashboardState", () => {
     const state = buildDashboardState(rows, baseCfg, new Date());
     expect(state.now).not.toBeNull();
     expect(state.now?.step).toBe("Preparing worktree");
+    expect(state.now?.phase).toBe("prepare");
+    expect(state.now?.stepIndex).toBe(0);
   });
 
   it("returns now with step from checkpoint for fix phase", () => {
@@ -98,6 +100,8 @@ describe("buildDashboardState", () => {
     };
     const state = buildDashboardState(rows, baseCfg, new Date());
     expect(state.now?.step).toBe("Tirion is fixing");
+    expect(state.now?.phase).toBe("fix");
+    expect(state.now?.stepIndex).toBe(1);
   });
 
   it("returns now with step from checkpoint for verify phase", () => {
@@ -210,6 +214,8 @@ describe("buildDashboardState", () => {
     };
     const state = buildDashboardState(rows, baseCfg, new Date());
     expect(state.now?.step).toBe("Waiting for SonarQube");
+    expect(state.now?.phase).toBe("gate");
+    expect(state.now?.stepIndex).toBe(5);
   });
 
   it("returns now with step from checkpoint for merge phase", () => {
@@ -575,5 +581,187 @@ describe("buildDashboardState", () => {
     const state = buildDashboardState(rows, baseCfg, new Date());
     expect(state.counts.awaitingApproval).toBe(1);
     expect(state.counts.parked).toBe(2);
+  });
+
+  it("tracks lastActivityAt as the newest event at", () => {
+    const rows = {
+      ...baseRows,
+      events: [
+        {
+          kind: "night.started",
+          data: {},
+          workItemId: null,
+          at: new Date("2025-01-15T12:00:00Z"),
+        },
+        {
+          kind: "heartbeat",
+          data: {},
+          workItemId: null,
+          at: new Date("2025-01-15T13:00:00Z"),
+        },
+        {
+          kind: "tirion.finished",
+          data: { costUsd: 0.05 },
+          workItemId: 1,
+          at: new Date("2025-01-15T13:30:00Z"),
+        },
+      ],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.night.lastActivityAt).toEqual(new Date("2025-01-15T13:30:00Z"));
+  });
+
+  it("maps night.continued to Night resumed after a restart", () => {
+    const rows = {
+      ...baseRows,
+      events: [
+        {
+          kind: "night.continued",
+          data: {},
+          workItemId: null,
+          at: new Date(),
+        },
+      ],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.timeline[0].text).toBe("Night resumed after a restart");
+  });
+
+  it("maps item.parked to Parked <file>: <reason>", () => {
+    const rows = {
+      ...baseRows,
+      items: [
+        { id: 1, issueKey: "TEST-1", rule: "r1", file: "src/test.ts", status: "parked", prNumber: null, effortMin: 5, parkReason: "Too complex" },
+      ],
+      events: [
+        {
+          kind: "item.parked",
+          data: { reason: "Too complex" },
+          workItemId: 1,
+          at: new Date(),
+        },
+      ],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.timeline[0].text).toBe("Parked src/test.ts: Too complex");
+  });
+
+  it("maps item.parked awaiting approval to Ready for your approval: PR #N", () => {
+    const rows = {
+      ...baseRows,
+      items: [
+        { id: 1, issueKey: "TEST-1", rule: "r1", file: "src/test.ts", status: "parked", prNumber: 42, effortMin: 5, parkReason: "awaiting approval" },
+      ],
+      events: [
+        {
+          kind: "item.parked",
+          data: { reason: "awaiting approval: quality gate passed", prNumber: 42 },
+          workItemId: 1,
+          at: new Date(),
+        },
+      ],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.timeline[0].text).toBe("Ready for your approval: PR #42");
+  });
+
+  it("maps item.requeued to Quality gate failed on <file>, retrying", () => {
+    const rows = {
+      ...baseRows,
+      items: [
+        { id: 1, issueKey: "TEST-1", rule: "r1", file: "src/test.ts", status: "queued", prNumber: null, effortMin: 5, parkReason: null },
+      ],
+      events: [
+        {
+          kind: "item.requeued",
+          data: {},
+          workItemId: 1,
+          at: new Date(),
+        },
+      ],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.timeline[0].text).toBe("Quality gate failed on src/test.ts, retrying");
+  });
+
+  it("maps item.failed to Failed <file>: <reason>", () => {
+    const rows = {
+      ...baseRows,
+      items: [
+        { id: 1, issueKey: "TEST-1", rule: "r1", file: "src/test.ts", status: "failed", prNumber: null, effortMin: 5, parkReason: null },
+      ],
+      events: [
+        {
+          kind: "item.failed",
+          data: { reason: "Too many attempts" },
+          workItemId: 1,
+          at: new Date(),
+        },
+      ],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.timeline[0].text).toBe("Failed src/test.ts: Too many attempts");
+  });
+
+  it("maps debt.measured to Debt measured: <debt> minutes", () => {
+    const rows = {
+      ...baseRows,
+      events: [
+        {
+          kind: "debt.measured",
+          data: { debt: 120 },
+          workItemId: null,
+          at: new Date(),
+        },
+      ],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.timeline[0].text).toBe("Debt measured: 120 minutes");
+  });
+
+  it("uses issueKey when file not found for item events", () => {
+    const rows = {
+      ...baseRows,
+      items: [],
+      events: [
+        {
+          kind: "item.parked",
+          data: { reason: "Too complex", issueKey: "ISSUE-123" },
+          workItemId: 999,
+          at: new Date(),
+        },
+      ],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.timeline[0].text).toBe("Parked ISSUE-123: Too complex");
+  });
+
+  it("returns stepIndex -1 for unknown phase", () => {
+    const rows = {
+      ...baseRows,
+      items: [
+        {
+          id: 1,
+          issueKey: "TEST-1",
+          rule: "test-rule",
+          file: "src/test.ts",
+          status: "in_progress",
+          prNumber: null,
+          effortMin: 5,
+          parkReason: null,
+        },
+      ],
+      checkpoints: [
+        {
+          workItemId: 1,
+          phase: "unknown_phase",
+          superstep: 0,
+          completedNodeIds: [],
+        },
+      ],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.now?.phase).toBe("unknown_phase");
+    expect(state.now?.stepIndex).toBe(-1);
   });
 });

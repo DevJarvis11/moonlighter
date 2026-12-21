@@ -224,19 +224,64 @@ async function main(): Promise<void> {
   if (command === "dashboard") {
     const { createDashboardServer } = await import("./dashboard/server.js");
     const { buildDashboardState } = await import("./dashboard/state.js");
-    const { dashboardRows } = await import("@moonlighter/db");
+    const { buildHistory } = await import("./dashboard/history.js");
+    const { dashboardRows, historyRows } = await import("@moonlighter/db");
+    const { createRunController, defaultControlDeps } = await import("./dashboard/control.js");
 
     const portStr = opts["port"];
     const port = typeof portStr === "string" ? parseInt(portStr, 10) : 4646;
+
+    // Build controller
+    const controlDeps = defaultControlDeps(repoRoot, { hours: 7, budgetUsd: 6 });
+    controlDeps.stopFile = join(repoRoot, "STOP");
+    controlDeps.pidFile = join(repoRoot, ".moonlighter", "crew.pid");
+    const controller = createRunController(controlDeps);
 
     const getState = async () => {
       const rows = await dashboardRows(db);
       return buildDashboardState(rows, cfg, new Date());
     };
 
+    const getHistory = async () => {
+      const rows = await historyRows(db);
+      return buildHistory(rows, cfg);
+    };
+
+    const control = {
+      status: async () => {
+        // Get latest night status and last activity
+        const rows = await dashboardRows(db);
+        const nightStatus = rows.night?.status ?? null;
+        const lastActivityAt = rows.events.length > 0 ? rows.events[0].at : null;
+        return controller.status({ nightStatus, lastActivityAt });
+      },
+      start: async (body: unknown) => {
+        const rows = await dashboardRows(db);
+        const nightStatus = rows.night?.status ?? null;
+        const lastActivityAt = rows.events.length > 0 ? rows.events[0].at : null;
+        return controller.start(body, { nightStatus, lastActivityAt });
+      },
+      stop: async () => {
+        const rows = await dashboardRows(db);
+        const nightStatus = rows.night?.status ?? null;
+        const lastActivityAt = rows.events.length > 0 ? rows.events[0].at : null;
+        return controller.stop({ nightStatus, lastActivityAt });
+      },
+      pullPlug: () => Promise.resolve(controller.pullPlug()),
+    };
+
     const server = createDashboardServer({
       getState: async () => getState(),
       intervalMs: 3000,
+      getHistory: async () => getHistory(),
+      control,
+      port,
+      files: {
+        runsDir: join(repoRoot, "runs"),
+        reportsDir: join(repoRoot, "reports"),
+        verifyScript: join(repoRoot, "scripts", "verify-run.mjs"),
+      },
+      target: cfg.target,
     });
 
     server.listen(port, "127.0.0.1", () => {

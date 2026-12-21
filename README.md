@@ -202,7 +202,7 @@ moonlighter/
 │  ├─ integrations/        sonar, github, git, tirion, model, http
 │  ├─ core/                diff guards, budget (Omega ledger), post-merge check, logger
 │  ├─ report/              Morning Report data and rendering
-│  └─ dashboard/           Mission Control: live state, page, server-sent events
+│  └─ dashboard/           Mission Control: live state, history, run controls, log and proof, page, How it works demos
 ├─ packages/db/            Drizzle schema, migrations, queries
 ├─ packages/shared/        Zod config schema and shared types
 ├─ scripts/
@@ -252,11 +252,23 @@ touch STOP                                      # ask the crew to stop after the
 
 **The Night Shift Gazette.** After a night, `pnpm crew report` writes `reports/<night>.html` and `.md`. The facts (what merged, what was parked and why, incidents, debt before and after, spend against the budget) come straight from the database. Only the headline and the lessons are written by the Night Editor, an Omega agent that is given those facts and nothing else. If its answer doesn't validate, a fixed template is used. Items are counted by what happened to them *that night*, so a fix parked tonight and merged tomorrow shows up correctly in both reports.
 
-**Mission Control.** `pnpm crew dashboard` serves a read-only live view on `127.0.0.1:4646`: the job running now and the step it is on (for example "Waiting for SonarQube on goodgame.py"), debt and spend bars, the night's timeline, and the PR table. It reads the same Postgres tables the crew writes and streams updates with server-sent events, so it can be opened, closed or restarted during a night without touching the agents.
+**Mission Control.** `pnpm crew dashboard` serves Mission Control on `127.0.0.1:4646` (localhost only). It has three tabs:
+
+- **Live.** What the crew is doing now: the current issue and the step it is on, a pipeline from Prepare to Merge with the active step lit, debt, spend and time against the night's limits, outcomes, the live feed, the queue (Up next) and the PRs. When nothing is running it shows "Off duty" and the last night's result.
+- **Controls.** Start a night (hours and budget) or resume an interrupted one; "Stop after this step" writes the `STOP` file, so the crew finishes its current step and stops cleanly; "Pull the plug" sends `kill -9` to the crew process for the crash test, and "Resume night" then continues from the last checkpoint. A night started with `pnpm crew run` in a terminal shows up the same way (marked "Started in a terminal") and can be stopped or killed from the page. Every control request needs a custom header and a same-origin request, so another web page cannot trigger it.
+- **Run log and proof.** The tail of `runs/<night>.jsonl`, and the same checks as `pnpm verify:run` (span, largest gap, start event) with the command to re-run them.
+- **History.** Every night with its duration, outcomes, debt before and after, spend and stop reason, a merged-per-night chart, every PR, and links to each night's Morning Report, log and proof.
+- **How it works.** Three interactive demos: one real fix (PR #3) stepped through all eight stages, the bad fixes from the model bake-off and the check that stops each one, and a simulated pull-the-plug with checkpoint and resume.
+
+It reads the same Postgres tables and run logs the crew writes and streams updates with server-sent events, so it can be opened, closed or restarted during a night without touching the agents.
 
 | Morning Report | Mission Control |
 |---|---|
 | ![The Night Shift Gazette](docs/images/morning-report.png) | ![Mission Control](docs/images/mission-control.png) |
+
+| History | How it works |
+|---|---|
+| ![Mission Control history](docs/images/mission-control-history.png) | ![How it works](docs/images/mission-control-how.png) |
 
 ## Pull-the-plug demo (no API keys)
 

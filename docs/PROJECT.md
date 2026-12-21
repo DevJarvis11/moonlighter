@@ -112,7 +112,7 @@ flowchart LR
 | FR-11 | Stop on time limit, budget, STOP file or item limit; cap PRs at 4 per hour; heartbeat every 5 minutes | `night.ts` |
 | FR-12 | Resume interrupted work from the last checkpoint, continuing the same night | `night.ts`, `workflows/runner.ts` |
 | FR-13 | Produce the Morning Report (HTML and Markdown) | `report/` |
-| FR-14 | Serve a read-only live dashboard | `dashboard/` |
+| FR-14 | Serve Mission Control: live view, history, run log and proof, start/stop/kill controls for page and terminal runs, How it works demos | `dashboard/` |
 | FR-15 | Write every event to Postgres and to `runs/<night>.jsonl` | `night.ts`, `core/logger.ts` |
 | FR-16 | Verify a run log: span, gaps, events, PRs in the window | `scripts/verify-run.mjs` |
 | FR-17 | Run a keyless crash-and-resume demo | `demo.ts`, `scripts/pull-the-plug.sh` |
@@ -195,7 +195,7 @@ moonlighter/
 │  ├─ integrations/        sonar, github, git, tirion, model, http
 │  ├─ core/                guards, budget, postmerge, logger
 │  ├─ report/              Morning Report data and rendering
-│  └─ dashboard/           Mission Control state, page, server
+│  └─ dashboard/           Mission Control: state, history, controls, server, page, explainer
 ├─ packages/db/            Drizzle schema, migrations, queries
 ├─ packages/shared/        Zod config schema and shared types
 ├─ scripts/                pull-the-plug.sh, fake-tirion, verify-run.mjs
@@ -547,15 +547,37 @@ Items are counted by what happened to them that night, so an issue parked tonigh
 
 ## 19. Mission Control
 
-`pnpm crew dashboard` serves a read-only page on `127.0.0.1:4646`.
+`pnpm crew dashboard` serves Mission Control on `127.0.0.1:4646` (bound to localhost only). The page is one HTML document with inline CSS and JS, black, graphite and ghost purple, with three tabs.
+
+**Live.** A status headline ("Off duty", "Waiting for SonarQube", "Stopping after this step", "Interrupted"), the pipeline Prepare → Fix → Verify → Review → Pull request → Quality gate → Merge with the active step lit, debt, spend and time against the night's limits, outcome counts, the live feed, the queue and the PRs. Below them, the tail of the night's run log and the proof panel (the `verify:run` checks).
+
+**Controls.** One run at a time, started from the page or from a terminal:
+
+| Control | What it does | Available when |
+|---|---|---|
+| Start night / Resume night | Runs `pnpm crew run --hours H --budget B` as a detached process (hours 1–12, budget 0.5–20 USD); clears a leftover `STOP` file; console output goes to `runs/console-<time>.log`; "Resume" continues an interrupted night from its last checkpoint | Nothing is running |
+| Stop after this step | Writes the `STOP` file; the crew finishes the current step and ends the night as `stopped` | A night is running (either source) |
+| Pull the plug | `kill -9` on the crew process (its process group when started from the page, the crew processes found in `/proc` when started in a terminal), for the crash test | A crew process is alive |
+
+A run counts as running when its process is alive or the night is `running` with activity in the last 20 minutes; a `running` night with neither is shown as interrupted. Every POST needs the header `x-mission-control: 1` and, when an Origin is sent, the page's own origin, so another web page cannot trigger a control. Night ids in URLs must match the night id pattern, so no path can be built from user input.
+
+**History.** Totals, a merged-per-night chart, every night (duration, outcomes, debt before and after, spend, stop reason) and every PR, with links to each night's Morning Report, log and proof.
+
+**How it works.** Three interactive demos: PR #3 stepped through all eight stages with its real diff, the five bake-off bad fixes and the check that stops each, and a simulated kill and resume.
 
 | Route | Returns |
 |---|---|
-| `/` | The page: static HTML with inline CSS and JS |
-| `/api/state` | Current state as JSON; 500 `{"error":"state unavailable"}` on failure |
-| `/api/stream` | Server-sent events with state updates |
+| `/` | The page |
+| `/api/state` | Current night state as JSON |
+| `/api/stream` | Server-sent events: `{ live, control }` every 3 s |
+| `/api/control` | Run status: state, source (dashboard or terminal), pids, what is allowed |
+| `/api/history` | Nights, totals, PRs, queue |
+| `/api/log?night=<id>` | Last lines of `runs/<id>.jsonl`, newest first |
+| `/api/proof?night=<id>` | Span, largest gap, events and checks from `scripts/verify-run.mjs` |
+| `/api/reports`, `/reports/<id>.html` | Morning Report list and files |
+| `POST /api/run/start`, `/stop`, `/kill` | The controls above; 400 bad input, 403 forbidden, 409 not allowed now |
 
-It shows the job running now and its step (for example "Waiting for SonarQube on goodgame.py"), debt and spend bars, merged, parked and awaiting-approval counts, the night's timeline and the PR table. It reads the same Postgres tables the crew writes, so it can be opened, closed or restarted during a night without touching the agents. The design is minimal and dark: black, graphite and ghost purple.
+It reads the same Postgres tables and run logs the crew writes, so it can be opened, closed or restarted during a night without touching the agents.
 
 ## 20. Configuration
 

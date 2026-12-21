@@ -8,3 +8,4 @@ runs/*.jsonl.tmp
 .turbo/
 .test-tmp/
 .demo/
+.moonlighter/

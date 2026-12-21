@@ -11,7 +11,7 @@ describe("renderDashboardPage", () => {
 
   it("opens EventSource to /api/stream", () => {
     const html = renderDashboardPage();
-    expect(html).toContain("new EventSource('/api/stream')");
+    expect(html).toContain('new EventSource("/api/stream")');
   });
 
   it("does not contain text-transform uppercase", () => {
@@ -85,12 +85,12 @@ describe("renderDashboardPage", () => {
 
   it("shows 'Debt not measured yet' when debt.before is 0", () => {
     const html = renderDashboardPage();
-    expect(html).toContain("'Debt not measured yet'");
+    expect(html).toContain("Debt not measured yet");
   });
 
   it("shows '$X spent' when budgetUsd is 0", () => {
     const html = renderDashboardPage();
-    expect(html).toContain("' spent'");
+    expect(html).toContain(" spent");
   });
 
   it("wraps PR table in overflow-x auto container", () => {
@@ -107,5 +107,28 @@ describe("renderDashboardPage", () => {
   it("applies word-break to file cells", () => {
     const html = renderDashboardPage();
     expect(html).toContain("word-break: break-all");
+  });
+
+  it("contains How Moonlighter works and no onclick attributes", () => {
+    const html = renderDashboardPage();
+    expect(html).toContain("How Moonlighter works");
+    expect(html).not.toContain("onclick=");
+  });
+
+  it("every inline script is valid JavaScript", () => {
+    const html = renderDashboardPage();
+    const scriptRegex = /<script[^>]*>([\s\S]*?)<\/script>/gi;
+    const scripts = [...html.matchAll(scriptRegex)];
+    for (const match of scripts) {
+      const body = match[1];
+      // eslint-disable-next-line @typescript-eslint/no-implied-eval
+      expect(() => new Function(body)).not.toThrow();
+    }
+  });
+
+  it("does not reference undefined explainerHtml or explainerCss in browser scripts", () => {
+    const html = renderDashboardPage();
+    expect(html).not.toContain("= explainerHtml");
+    expect(html).not.toContain("= explainerCss");
   });
 });

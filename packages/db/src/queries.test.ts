@@ -13,10 +13,11 @@ import {
   nightSpendUsd,
   recordEvent,
   reportRows,
+  historyRows,
 } from "./queries.js";
 import type { SonarIssue } from "@moonlighter/shared";
 import { eq } from "drizzle-orm";
-import { workItems } from "./schema.js";
+import { workItems, nights } from "./schema.js";
 
 const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ??
@@ -363,6 +364,65 @@ describe("db queries", () => {
       expect(result.items[0].nightId).toBe(nightId1); // nightId is still night 1 (when queued)
       expect(result.night).not.toBeNull();
       expect(result.night?.id).toBe(nightId2);
+    });
+  });
+
+  describe("historyRows", () => {
+    it("returns nights, summaries, and items in correct shape", async () => {
+      // Create two nights
+      const nightId1 = await startNight(db);
+      const nightId2 = await startNight(db);
+      
+      // Create items for both nights
+      await enqueueIssues(db, nightId1, [
+        {
+          key: "ISSUE-1",
+          rule: "python:S4790",
+          component: "foo",
+          file: "src/main.py",
+          line: 42,
+          message: "Use secure hash",
+          effortMin: 5,
+          severity: "MAJOR",
+        },
+      ]);
+      
+      await enqueueIssues(db, nightId2, [
+        {
+          key: "ISSUE-2",
+          rule: "python:S1763",
+          component: "foo",
+          file: "src/util.py",
+          line: 10,
+          message: "Remove unreachable",
+          effortMin: 2,
+          severity: "MINOR",
+        },
+      ]);
+      
+      // Finish night 1
+      await recordEvent(db, {
+        nightId: nightId1,
+        kind: "night.finished",
+        data: { merged: 1, parked: 0, failed: 0, costUsd: 0.5, debtBefore: 100, debtAfter: 95 },
+      });
+      await db
+        .update(nights)
+        .set({ status: "finished", endedAt: new Date() })
+        .where(eq(nights.id, nightId1));
+      
+      // Get history rows
+      const history = await historyRows(db);
+      
+      // Check shape
+      expect(history.nights.length).toBeGreaterThanOrEqual(2);
+      expect(history.nights[0].id).toBe(nightId2); // newest first
+      expect(history.nights[1].id).toBe(nightId1);
+      
+      expect(history.summaries.length).toBe(1);
+      expect(history.summaries[0].nightId).toBe(nightId1);
+      
+      expect(history.items.length).toBeGreaterThanOrEqual(2);
     });
   });
 });

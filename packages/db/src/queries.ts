@@ -7,6 +7,12 @@ export type Db = NodePgDatabase;
 
 export type WorkItem = typeof workItems.$inferSelect;
 
+export interface HistoryRows {
+  nights: Array<{ id: string; startedAt: Date; endedAt: Date | null; status: string }>;
+  summaries: Array<{ nightId: string; data: unknown }>;
+  items: Array<{ issueKey: string; rule: string; file: string; status: string; prNumber: number | null; parkReason: string | null; effortMin: number; nightId: string; updatedAt: Date }>;
+}
+
 export async function enqueueIssues(db: Db, nightId: string, issues: SonarIssue[]): Promise<number> {
   if (issues.length === 0) return 0;
 
@@ -343,4 +349,62 @@ export async function dashboardRows(
   }
 
   return { night, items, events: nightEvents, checkpoints: checkpointsData };
+}
+
+/**
+ * Get data for the history page: latest 30 nights, their summaries, and work items.
+ */
+export async function historyRows(db: Db): Promise<HistoryRows> {
+  // Get latest 30 nights by startedAt desc
+  const nightRows = await db
+    .select({
+      id: nights.id,
+      startedAt: nights.startedAt,
+      endedAt: nights.endedAt,
+      status: nights.status,
+    })
+    .from(nights)
+    .orderBy(desc(nights.startedAt))
+    .limit(30);
+
+  // Get night.finished events for those nights
+  const nightIds = nightRows.map((n) => n.id);
+  const summaryRows: Array<{ nightId: string; data: unknown }> = [];
+  
+  if (nightIds.length > 0) {
+    const finishedEvents = await db
+      .select({
+        nightId: events.nightId,
+        data: events.data,
+      })
+      .from(events)
+      .where(and(eq(events.kind, "night.finished"), inArray(events.nightId, nightIds)));
+    
+    for (const e of finishedEvents) {
+      summaryRows.push({ nightId: e.nightId, data: e.data });
+    }
+  }
+
+  // Get work items (at most 200, by updatedAt desc)
+  const itemRows = await db
+    .select({
+      issueKey: workItems.issueKey,
+      rule: workItems.rule,
+      file: workItems.file,
+      status: workItems.status,
+      prNumber: workItems.prNumber,
+      parkReason: workItems.parkReason,
+      effortMin: workItems.effortMin,
+      nightId: workItems.nightId,
+      updatedAt: workItems.updatedAt,
+    })
+    .from(workItems)
+    .orderBy(desc(workItems.updatedAt))
+    .limit(200);
+
+  return {
+    nights: nightRows,
+    summaries: summaryRows,
+    items: itemRows,
+  };
 }

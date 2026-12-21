@@ -42,6 +42,7 @@ export interface DashboardState {
     startedAt: Date;
     elapsedMin: number;
     lastHeartbeatAt: Date | null;
+    lastActivityAt: Date | null;
     budgetUsd: number;
     hours: number;
   };
@@ -50,6 +51,8 @@ export interface DashboardState {
     file: string;
     rule: string;
     step: string;
+    phase: string;
+    stepIndex: number;
   } | null;
   counts: {
     merged: number;
@@ -96,6 +99,7 @@ export function buildDashboardState(
         startedAt: now,
         elapsedMin: 0,
         lastHeartbeatAt: null,
+        lastActivityAt: null,
         budgetUsd: 0,
         hours: 0,
       },
@@ -118,6 +122,7 @@ export function buildDashboardState(
   let budgetUsd = 0;
   let hours = 7;
   let lastHeartbeatAt: Date | null = null;
+  let lastActivityAt: Date | null = null;
   let totalSpend = 0;
   let debtMeasured = false;
 
@@ -155,6 +160,7 @@ export function buildDashboardState(
       }
     } else if (event.kind === "heartbeat") {
       lastHeartbeatAt = event.at;
+      lastActivityAt = lastActivityAt === null ? event.at : new Date(Math.max(lastActivityAt.getTime(), event.at.getTime()));
     } else if (event.kind === "tirion.finished" || event.kind === "omega.spend") {
       if (typeof data["costUsd"] === "number") {
         totalSpend += data["costUsd"];
@@ -163,7 +169,10 @@ export function buildDashboardState(
       if (event.workItemId !== null) {
         mergedItemIds.add(event.workItemId);
       }
+      lastActivityAt = lastActivityAt === null ? event.at : new Date(Math.max(lastActivityAt.getTime(), event.at.getTime()));
     }
+    // Update lastActivityAt for all events
+    lastActivityAt = lastActivityAt === null ? event.at : new Date(Math.max(lastActivityAt.getTime(), event.at.getTime()));
   }
 
   // Compute current debt
@@ -216,6 +225,63 @@ export function buildDashboardState(
       text = "Baseline tests passed";
     } else if (event.kind === "night.finished") {
       text = "Night finished";
+    } else if (event.kind === "night.continued") {
+      text = "Night resumed after a restart";
+    } else if (event.kind === "item.parked") {
+      const workItemId = event.workItemId;
+      const item = items.find((i) => i.id === workItemId);
+      const reason = data["reason"];
+      const file = item?.file;
+      if (typeof reason === "string") {
+        if (typeof file === "string") {
+          if (reason.startsWith("awaiting approval")) {
+            const prNumber = data["prNumber"];
+            if (typeof prNumber === "number") {
+              text = `Ready for your approval: PR #${String(prNumber)}`;
+            } else {
+              text = `Parked ${file}: ${reason}`;
+            }
+          } else {
+            text = `Parked ${file}: ${reason}`;
+          }
+        } else {
+          // Fallback: use issueKey from data if available
+          const issueKey = data["issueKey"];
+          if (typeof issueKey === "string") {
+            text = `Parked ${issueKey}: ${reason}`;
+          }
+        }
+      }
+    } else if (event.kind === "item.requeued") {
+      const workItemId = event.workItemId;
+      const item = items.find((i) => i.id === workItemId);
+      const file = item?.file;
+      if (typeof file === "string") {
+        text = `Quality gate failed on ${file}, retrying`;
+      } else {
+        const issueKey = data["issueKey"];
+        if (typeof issueKey === "string") {
+          text = `Quality gate failed on ${issueKey}, retrying`;
+        }
+      }
+    } else if (event.kind === "item.failed") {
+      const workItemId = event.workItemId;
+      const item = items.find((i) => i.id === workItemId);
+      const reason = data["reason"];
+      const file = item?.file;
+      if (typeof reason === "string" && typeof file === "string") {
+        text = `Failed ${file}: ${reason}`;
+      } else {
+        const issueKey = data["issueKey"];
+        if (typeof reason === "string" && typeof issueKey === "string") {
+          text = `Failed ${issueKey}: ${reason}`;
+        }
+      }
+    } else if (event.kind === "debt.measured") {
+      const debt = data["debt"];
+      if (typeof debt === "number") {
+        text = `Debt measured: ${String(debt)} minutes`;
+      }
     }
 
     if (text) {
@@ -250,12 +316,17 @@ export function buildDashboardState(
 
   if (inProgressItem) {
     const cp = checkpoints.find((c) => c.workItemId === inProgressItem.id);
-    const step = cp ? phaseToStep(cp.phase) : "Unknown";
+    const phase = cp?.phase ?? "";
+    const step = cp ? phaseToStep(phase) : "Unknown";
+    const phases = ["prepare", "fix", "verify", "review", "open_pr", "gate", "merge"];
+    const stepIndex = phases.indexOf(phase);
     nowJob = {
       issueKey: inProgressItem.issueKey,
       file: inProgressItem.file,
       rule: inProgressItem.rule,
       step,
+      phase,
+      stepIndex,
     };
   }
 
@@ -266,6 +337,7 @@ export function buildDashboardState(
       startedAt: night.startedAt,
       elapsedMin,
       lastHeartbeatAt,
+      lastActivityAt,
       budgetUsd,
       hours,
     },

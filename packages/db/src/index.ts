@@ -20,4 +20,5 @@ export {
   latestRunningNight,
   reportRows,
   dashboardRows,
+  historyRows,
 } from "./queries.js";
