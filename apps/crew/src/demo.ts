@@ -12,16 +12,19 @@ const execFile = promisify(execFileCb);
 /**
  * Demo mode constants
  */
-function buildDemoDatabaseUrl(): string {
-  const user = process.env["PGUSER"] ?? "moonlighter";
-  const password = process.env["PGPASSWORD"] ?? "moonlighter";
-  const host = "localhost";
-  const port = "54329";
-  return `postgres://${user}:${password}@${host}:${port}/moonlighter_demo`;
-}
-
-export const DEMO_DATABASE_URL = process.env["DEMO_DATABASE_URL"] ?? buildDemoDatabaseUrl();
 export const DEMO_GATE_MS = parseInt(process.env["DEMO_GATE_MS"] ?? "8000", 10);
+
+/**
+ * Get the demo database URL from environment.
+ * Throws if DEMO_DATABASE_URL is not set.
+ */
+export function demoDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const url = env["DEMO_DATABASE_URL"];
+  if (!url || url === "") {
+    throw new Error("DEMO_DATABASE_URL is not set. Run the demo with: pnpm demo:pull-the-plug");
+  }
+  return url;
+}
 
 /**
  * Paths for the demo environment.
@@ -379,7 +382,7 @@ function omitSetup<T extends { setupCommand?: unknown }>(
   return rest;
 }
 
-export function createDemoConfig(repoRoot: string, baseConfig: Config): Config {
+export function createDemoConfig(repoRoot: string, baseConfig: Config, env: NodeJS.ProcessEnv = process.env): Config {
   const { targetDir, worktreeRoot } = demoPaths(repoRoot);
 
   return {
@@ -407,7 +410,7 @@ export function createDemoConfig(repoRoot: string, baseConfig: Config): Config {
       bedrockKey: "demo",
       sonarToken: "demo",
       ghToken: "demo",
-      databaseUrl: DEMO_DATABASE_URL,
+      databaseUrl: demoDatabaseUrl(env),
     },
   };
 }

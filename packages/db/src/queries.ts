@@ -249,3 +249,98 @@ export async function reportRows(
 
   return { night, items, events: nightEvents };
 }
+
+/**
+ * Get all data for the live dashboard: latest night row, its events ordered by id desc limit 200,
+ * work items touched by that night, and for each in_progress item its latest checkpoint's
+ * phase, superstep and checkpoint->'completedNodeIds'.
+ */
+export async function dashboardRows(
+  db: Db
+): Promise<{
+  night: typeof nights.$inferSelect | null;
+  items: WorkItem[];
+  events: (typeof events.$inferSelect)[];
+  checkpoints: Array<{
+    workItemId: number;
+    phase: string;
+    superstep: number;
+    completedNodeIds: string[];
+  }>;
+}> {
+  // Get latest night (any status, most recent startedAt)
+  const nightRows = await db
+    .select()
+    .from(nights)
+    .orderBy(desc(nights.startedAt))
+    .limit(1);
+
+  if (nightRows.length === 0) {
+    return { night: null, items: [], events: [], checkpoints: [] };
+  }
+
+  const night = nightRows[0];
+
+  // Get events for this night, ordered by id desc, limit 200
+  const nightEvents = await db
+    .select()
+    .from(events)
+    .where(eq(events.nightId, night.id))
+    .orderBy(desc(events.id))
+    .limit(200);
+
+  // Get distinct work_item_ids from events this night
+  const workItemIds = new Set<number>();
+  for (const event of nightEvents) {
+    if (event.workItemId !== null) {
+      workItemIds.add(event.workItemId);
+    }
+  }
+
+  // Get work items by those IDs
+  let items: WorkItem[] = [];
+  if (workItemIds.size > 0) {
+    items = await db
+      .select()
+      .from(workItems)
+      .where(inArray(workItems.id, Array.from(workItemIds)));
+  }
+
+  // Get latest checkpoint for each in_progress item
+  const inProgressItems = items.filter((item) => item.status === "in_progress");
+  const checkpointsData: Array<{
+    workItemId: number;
+    phase: string;
+    superstep: number;
+    completedNodeIds: string[];
+  }> = [];
+
+  for (const item of inProgressItems) {
+    const rows = await db
+      .select({
+        phase: checkpoints.phase,
+        superstep: checkpoints.superstep,
+        checkpoint: checkpoints.checkpoint,
+      })
+      .from(checkpoints)
+      .where(eq(checkpoints.workItemId, item.id))
+      .orderBy(desc(checkpoints.id))
+      .limit(1);
+
+    if (rows.length > 0) {
+      const cp = rows[0];
+      const checkpoint = cp.checkpoint as Record<string, unknown>;
+      const completedNodeIds = Array.isArray(checkpoint["completedNodeIds"])
+        ? (checkpoint["completedNodeIds"] as string[])
+        : [];
+      checkpointsData.push({
+        workItemId: item.id,
+        phase: cp.phase,
+        superstep: cp.superstep,
+        completedNodeIds,
+      });
+    }
+  }
+
+  return { night, items, events: nightEvents, checkpoints: checkpointsData };
+}

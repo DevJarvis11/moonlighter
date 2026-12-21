@@ -22,6 +22,7 @@ Commands:
   run [--max-items N] [--hours H] [--budget USD] [--until-empty] [--demo]   Run the night loop
   resume [--demo]                                                            Resume (run with max-items 0, implies --until-empty)
   report [--night <id>]                                                      Generate morning report
+  dashboard [--port 4646]                                                    Live dashboard server
 
 Run options:
   --max-items N  Max items to process (default: 50)
@@ -34,7 +35,10 @@ Resume options:
   --demo         Resume in demo mode
 
 Report options:
-  --night <id>   Night ID to report (default: latest night)`);
+  --night <id>   Night ID to report (default: latest night)
+
+Dashboard options:
+  --port  Port to listen on (default: 4646)`);
   process.exit(1);
 }
 
@@ -110,7 +114,6 @@ async function main(): Promise<void> {
   // In demo mode, override config with demo values
   if (isDemo) {
     cfg = createDemoConfig(repoRoot, cfg);
-    process.env["DATABASE_URL"] = cfg.secrets.databaseUrl;
   }
 
   // Create db connection
@@ -154,7 +157,7 @@ async function main(): Promise<void> {
   }
 
   // Run or resume
-  if (command !== "run" && command !== "resume" && command !== "report") {
+  if (command !== "run" && command !== "resume" && command !== "report" && command !== "dashboard") {
     console.log(`Unknown command: ${command}`);
     printUsage();
   }
@@ -214,6 +217,32 @@ async function main(): Promise<void> {
 
     await pool.end();
     process.exit(0);
+  }
+
+  // Handle dashboard command
+  if (command === "dashboard") {
+    const { createDashboardServer } = await import("./dashboard/server.js");
+    const { buildDashboardState } = await import("./dashboard/state.js");
+    const { dashboardRows } = await import("@moonlighter/db");
+
+    const portStr = opts["port"];
+    const port = typeof portStr === "string" ? parseInt(portStr, 10) : 4646;
+
+    const getState = async () => {
+      const rows = await dashboardRows(db);
+      return buildDashboardState(rows, cfg, new Date());
+    };
+
+    const server = createDashboardServer({
+      getState: async () => getState(),
+      intervalMs: 3000,
+    });
+
+    server.listen(port, "127.0.0.1", () => {
+      console.log(`Mission Control on http://127.0.0.1:${String(port)}`);
+    });
+
+    return;
   }
 
   // In demo mode, seed the demo repo

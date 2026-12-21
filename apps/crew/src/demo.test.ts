@@ -13,6 +13,7 @@ import {
   demoBudgetFactory,
   DEMO_GATE_MS,
   demoPaths,
+  demoDatabaseUrl,
 } from "./demo.js";
 
 const exec = promisify(execFile);
@@ -289,7 +290,8 @@ describe("demo", () => {
         },
       };
 
-      const result = createDemoConfig(testDir, cfgWithSetup);
+      const env = { DEMO_DATABASE_URL: "postgres://demo@localhost:54329/moonlighter_demo" };
+      const result = createDemoConfig(testDir, cfgWithSetup, env);
       expect(result.target.setupCommand).toBeUndefined();
     });
   });
@@ -298,6 +300,22 @@ describe("demo", () => {
     it("returns a model with the specified id", () => {
       const model = createDemoModel("glm5");
       expect(model.id).toBe("glm5");
+    });
+  });
+
+  describe("demoDatabaseUrl", () => {
+    it("returns the DEMO_DATABASE_URL env value when set", () => {
+      const env = { DEMO_DATABASE_URL: "postgres://demo@localhost:54329/moonlighter_demo" };
+      const url = demoDatabaseUrl(env);
+      expect(url).toBe("postgres://demo@localhost:54329/moonlighter_demo");
+    });
+
+    it("throws when DEMO_DATABASE_URL is not set", () => {
+      expect(() => demoDatabaseUrl({})).toThrow("DEMO_DATABASE_URL is not set. Run the demo with: pnpm demo:pull-the-plug");
+    });
+
+    it("throws when DEMO_DATABASE_URL is empty string", () => {
+      expect(() => demoDatabaseUrl({ DEMO_DATABASE_URL: "" })).toThrow("DEMO_DATABASE_URL is not set. Run the demo with: pnpm demo:pull-the-plug");
     });
   });
 

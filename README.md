@@ -20,6 +20,7 @@ Built for the WeMakeDevs **Night Shift** hackathon (17–23 December 2026). The 
 - [Tech stack](#tech-stack)
 - [Repository layout](#repository-layout)
 - [Getting started](#getting-started)
+- [Morning Report and Mission Control](#morning-report-and-mission-control)
 - [Pull-the-plug demo (no API keys)](#pull-the-plug-demo-no-api-keys)
 - [Configuration](#configuration)
 - [Results so far](#results-so-far)
@@ -187,14 +188,15 @@ So the crew is built to distrust its own fixes:
 ```
 moonlighter/
 ├─ apps/crew/src/
-│  ├─ main.ts              CLI: run, resume, scout, report
+│  ├─ main.ts              CLI: run, resume, scout, report, dashboard
 │  ├─ night.ts             the night loop: stop conditions, budget, rate limit, heartbeats
 │  ├─ demo.ts              keyless demo: local git origin, fake GitHub/SonarQube/Tirion
 │  ├─ agents/              scout, reviewer (Omega agent), night editor (Omega agent)
 │  ├─ workflows/           fix-issue Omega workflow, its tools, runner with resume
 │  ├─ integrations/        sonar, github, git, tirion, model, http
 │  ├─ core/                diff guards, budget (Omega ledger), post-merge check, logger
-│  └─ report/              Morning Report data and rendering
+│  ├─ report/              Morning Report data and rendering
+│  └─ dashboard/           Mission Control: live state, page, server-sent events
 ├─ packages/db/            Drizzle schema, migrations, queries
 ├─ packages/shared/        Zod config schema and shared types
 ├─ scripts/
@@ -236,8 +238,15 @@ pnpm crew scout --dry-run                       # what the crew would pick; chan
 pnpm crew run --hours 7 --budget 10             # a night: at most 7 hours and $10
 pnpm crew resume                                # continue after a crash
 pnpm crew report                                # write reports/<night>.html and .md
+pnpm crew dashboard                             # Mission Control on http://127.0.0.1:4646
 touch STOP                                      # ask the crew to stop after the current step
 ```
+
+## Morning Report and Mission Control
+
+**The Night Shift Gazette.** After a night, `pnpm crew report` writes `reports/<night>.html` and `.md`. The facts (what merged, what was parked and why, incidents, debt before and after, spend against the budget) come straight from the database. Only the headline and the lessons are written by the Night Editor, an Omega agent that is given those facts and nothing else. If its answer doesn't validate, a fixed template is used. Items are counted by what happened to them *that night*, so a fix parked tonight and merged tomorrow shows up correctly in both reports.
+
+**Mission Control.** `pnpm crew dashboard` serves a read-only live view on `127.0.0.1:4646`: the job running now and the step it is on (for example "Waiting for SonarQube on goodgame.py"), debt and spend bars, the night's timeline, and the PR table. It reads the same Postgres tables the crew writes and streams updates with server-sent events, so it can be opened, closed or restarted during a night without touching the agents.
 
 ## Pull-the-plug demo (no API keys)
 

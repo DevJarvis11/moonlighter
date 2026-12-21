@@ -346,6 +346,9 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
   let debtBefore = -1;
   try {
     debtBefore = await sonar.debtMinutes();
+    if (debtBefore >= 0) {
+      await recordEvent("debt.measured", { debt: debtBefore });
+    }
   } catch (err) {
     log.error({ err }, "Failed to get initial debt minutes");
   }

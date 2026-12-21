@@ -14,8 +14,8 @@
     "build": "tsc",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text-summary --coverage.include=src/**"
+    "test": "vitest run --maxWorkers=4 --minWorkers=1",
+    "test:coverage": "vitest run --maxWorkers=4 --minWorkers=1 --coverage --coverage.reporter=lcov --coverage.reporter=text-summary --coverage.include=src/**"
   },
   "devDependencies": {
     "typescript": "^5.7.2",
