@@ -11,7 +11,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:coverage": "turbo run test:coverage",
-    "crew": "tsx apps/crew/src/main.ts"
+    "crew": "tsx apps/crew/src/main.ts",
+    "demo:pull-the-plug": "bash scripts/pull-the-plug.sh"
   },
   "devDependencies": {
     "@eslint/js": "^9.18.0",

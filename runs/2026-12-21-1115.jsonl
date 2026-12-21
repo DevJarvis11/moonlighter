@@ -1,0 +1,7 @@
+{"level":30,"time":1797831963830,"pid":3704324,"hostname":"QGW-L349","found":97,"eligible":13,"queued":13,"msg":"scout completed"}
+{"level":30,"time":1797831963838,"pid":3704324,"hostname":"QGW-L349","issueKey":"AaKE9WLMMiYttWTswFPu","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":1797831964624,"pid":3704324,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/worktrees/AaKE9WLMMiYttWTswFPu","issueKey":"AaKE9WLMMiYttWTswFPu","msg":"Worktree prepared"}
+{"level":30,"time":1797831964665,"pid":3704324,"hostname":"QGW-L349","issueKey":"AaKE9WLNMiYttWTswFPz","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":1797831965443,"pid":3704324,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/worktrees/AaKE9WLNMiYttWTswFPz","issueKey":"AaKE9WLNMiYttWTswFPz","msg":"Worktree prepared"}
+{"level":30,"time":1797831965461,"pid":3704324,"hostname":"QGW-L349","issueKey":"AaKE9WKbMiYttWTswFPi","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":1797831966798,"pid":3704324,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/worktrees/AaKE9WKbMiYttWTswFPi","issueKey":"AaKE9WKbMiYttWTswFPi","msg":"Worktree prepared"}

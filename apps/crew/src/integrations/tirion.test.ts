@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { buildFixPrompt, runTirion } from "./tirion.js";
+import { buildFixPrompt, runTirion, relatedTestPath } from "./tirion.js";
 import type { SonarIssue } from "@moonlighter/shared";
 
 const TEST_TMP = join(import.meta.dirname, "../.test-tmp");
@@ -54,7 +54,10 @@ describe("buildFixPrompt", () => {
     // Must include constraints
     expect(prompt).toContain("Make the smallest change that resolves this specific issue without changing behavior.");
     expect(prompt).toContain("Do not add suppression comments (NOSONAR, noqa, type: ignore).");
-    expect(prompt).toContain("uv run --frozen pytest -q");
+    // Should now instruct to run related tests with test file hint
+    expect(prompt).toContain("run only the related tests: uv run --frozen pytest -q");
+    expect(prompt).toContain("tests/streamlink/utils/test_crypto.py");
+    expect(prompt).toContain("The environment is already installed; do not install anything.");
     expect(prompt).toContain("If this issue cannot be fixed without changing behavior, make no change and explain why in one sentence.");
   });
 
@@ -97,6 +100,8 @@ describe("buildFixPrompt", () => {
     });
 
     expect(prompt).toContain("File: src/streamlink/utils/crypto.py");
+    // Should include test file hint
+    expect(prompt).toContain("tests/streamlink/utils/test_crypto.py");
   });
 
   it("works without playbook", () => {
@@ -118,6 +123,28 @@ describe("buildFixPrompt", () => {
 
     expect(prompt).toContain("python:S1763");
     expect(prompt).toContain("Remove or refactor this unreachable code.");
+  });
+});
+
+describe("relatedTestPath", () => {
+  it("maps src/streamlink/plugins/<name>.py to tests/plugins/test_<name>.py", () => {
+    expect(relatedTestPath("src/streamlink/plugins/twitch.py")).toBe("tests/plugins/test_twitch.py");
+    expect(relatedTestPath("src/streamlink/plugins/youtube.py")).toBe("tests/plugins/test_youtube.py");
+  });
+
+  it("maps src/<path>.py to tests/<path-prefix>/test_<name>.py", () => {
+    expect(relatedTestPath("src/streamlink/utils/crypto.py")).toBe("tests/streamlink/utils/test_crypto.py");
+    expect(relatedTestPath("src/streamlink/session.py")).toBe("tests/streamlink/test_session.py");
+  });
+
+  it("returns tests/ files unchanged", () => {
+    expect(relatedTestPath("tests/plugins/test_twitch.py")).toBe("tests/plugins/test_twitch.py");
+    expect(relatedTestPath("tests/streamlink/utils/test_crypto.py")).toBe("tests/streamlink/utils/test_crypto.py");
+  });
+
+  it("returns null for non-matching patterns", () => {
+    expect(relatedTestPath("docs/readme.md")).toBe(null);
+    expect(relatedTestPath("setup.py")).toBe(null);
   });
 });
 

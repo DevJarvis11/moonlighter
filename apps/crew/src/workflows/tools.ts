@@ -10,7 +10,12 @@ import { buildFixPrompt, runTirion } from "../integrations/tirion.js";
 import { checkDiff, runTests } from "../core/guards.js";
 import { buildReviewInput } from "../agents/reviewer.js";
 import { join } from "node:path";
+import { mkdir, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import * as queries from "@moonlighter/db";
+
+const execFileAsync = promisify(execFile);
 
 /**
  * The store interface for the fix-issue workflow.
@@ -95,6 +100,24 @@ export function createFixTools(deps: FixDeps, item: WorkItem) {
     inputSchema: {},
     execute: async () => {
       const worktree = await getWorktree();
+      
+      // Run setup command if configured (e.g., uv sync for Python env)
+      if (cfg.target.setupCommand) {
+        log.info({ issueKey, cmd: cfg.target.setupCommand }, "Running setup command");
+        try {
+          await execFileAsync(cfg.target.setupCommand[0], cfg.target.setupCommand.slice(1), {
+            cwd: worktree,
+            timeout: 10 * 60 * 1000, // 10 minutes
+          });
+        } catch (err) {
+          const error = err as { stderr?: string; message?: string };
+          const stderr = error.stderr ?? error.message ?? "";
+          const lastLines = stderr.split("\n").slice(-20).join("\n");
+          throw new Error(`Setup command failed: ${lastLines}`);
+        }
+        log.info({ issueKey }, "Setup command completed");
+      }
+      
       await store.updateItem(item.id, { status: "in_progress", branch });
       log.info({ worktree, issueKey }, "Worktree prepared");
       return { worktree };
@@ -140,9 +163,9 @@ export function createFixTools(deps: FixDeps, item: WorkItem) {
         }
       );
 
-      // Write the prompt file
+      // Write the prompt file (ensure directory exists)
       const promptFile = join(promptDir, `${issueKey}-a${String(attempt)}.md`);
-      const { writeFile } = await import("node:fs/promises");
+      await mkdir(promptDir, { recursive: true });
       await writeFile(promptFile, prompt, "utf-8");
 
       // Run Tirion

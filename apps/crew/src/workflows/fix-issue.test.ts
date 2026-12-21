@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mkdir, rm, mkdtemp, writeFile, appendFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { execFile as execFileCb } from "node:child_process";
@@ -57,11 +58,11 @@ class InMemoryStore implements FixStore {
   }
 }
 
-function createTestConfig(worktreeRoot: string, repoPath: string): Config {
+function createTestConfig(worktreeRoot: string, repoPath: string, setupCommand?: string[]): Config {
   return {
     target: { repoPath, owner: "test", repo: "test", baseBranch: "main",
       sonarProjectKey: "test", sonarOrganization: "test", worktreeRoot,
-      testCommand: ["true"] },
+      testCommand: ["true"], setupCommand },
     rules: { allow: ["python:S4790"], playbooks: { "python:S4790": "Add usedforsecurity=False." } },
     limits: { maxFilesPerPr: 3, maxLinesPerPr: 40, maxAttempts: 3, maxEffortMinutes: 30,
       forbiddenPaths: [".github/**"] },
@@ -314,5 +315,50 @@ describe("fix-issue workflow", () => {
     const result2 = await resumeOrRun(updatedItem, deps2);
     expect(result2.resumed).toBe(false);
     expect(apiCalls.tirion).toBe(1);
+  });
+
+  it("creates promptDir if it does not exist", async () => {
+    // Use a temp directory that doesn't exist yet
+    const newPromptDir = join(tempDir, "new-prompts-dir");
+    expect(existsSync(newPromptDir)).toBe(false);
+
+    const item = createTestItem();
+    void store.updateItem(item.id, item);
+    const cfg = createTestConfig(worktreeRoot, cloneDir);
+    let gateIndex = 0;
+    const model = scriptedModel({ id: "test-model", turns: [{ content: JSON.stringify({ verdict: "approve", reason: "ok" }) }] });
+
+    const deps: FixDeps = {
+      cfg,
+      sonar: {
+        waitForGate: () => {
+          const result = gateResults[gateIndex++] ?? "OK";
+          return Promise.resolve({ result, conditions: [] });
+        },
+      },
+      github: {
+        openPr: () => Promise.resolve(7),
+        mergePr: () => Promise.resolve("merged"),
+        addLabels: async () => {},
+      },
+      git,
+      runTirion: async (opts: { cwd: string }) => {
+        apiCalls.tirion++;
+        await appendFile(join(opts.cwd, "src/a.py"), "# fixed\n");
+        return { status: "done", exitCode: 0, finalText: "ok", inputTokens: 1, outputTokens: 1, costUsd: 0.01 };
+      },
+      runTests: () => Promise.resolve({ passed: true, tail: "" }),
+      store,
+      model,
+      log: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } as unknown as import("pino").Logger,
+      promptDir: newPromptDir,
+    };
+
+    const result = await runItem(item, deps);
+    expect(result.status).toBe("succeeded");
+    // Directory should have been created
+    expect(existsSync(newPromptDir)).toBe(true);
+    // Prompt file should exist
+    expect(existsSync(join(newPromptDir, "K1-a1.md"))).toBe(true);
   });
 });

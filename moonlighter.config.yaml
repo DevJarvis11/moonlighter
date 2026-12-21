@@ -10,10 +10,18 @@ target:
     - "uv"
     - "run"
     - "--frozen"
+    - "--group"
+    - "test"
     - "pytest"
     - "-q"
     - "-p"
     - "no:cacheprovider"
+  setupCommand:
+    - "uv"
+    - "sync"
+    - "--frozen"
+    - "--group"
+    - "test"
 
 rules:
   allow:

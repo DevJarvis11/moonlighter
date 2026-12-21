@@ -13,18 +13,23 @@ import { createModelProvider } from "./integrations/model.js";
 import { runTirion } from "./integrations/tirion.js";
 import { selectCandidates } from "./agents/scout.js";
 import { runNight } from "./night.js";
+import { seedDemoRepo, createDemoSonar, createDemoGitHub, createDemoConfig } from "./demo.js";
 
 function printUsage(): never {
   console.log(`Usage: crew <command> [options]
 
 Commands:
-  run [--max-items N] [--hours H] [--budget USD]   Run the night loop
-  resume                                            Resume (run with max-items 0)
+  run [--max-items N] [--hours H] [--budget USD] [--demo]   Run the night loop
+  resume [--demo]                                            Resume (run with max-items 0)
 
 Run options:
   --max-items N  Max items to process (default: 50)
   --hours H      Max hours to run (default: 7)
-  --budget USD   Budget in USD (default: 10)`);
+  --budget USD   Budget in USD (default: 10)
+  --demo         Run in demo mode (no external APIs, local fake repo)
+
+Resume options:
+  --demo         Resume in demo mode`);
   process.exit(1);
 }
 
@@ -84,7 +89,15 @@ async function main(): Promise<void> {
   // Load config
   const fs = await import("node:fs/promises");
   const yamlText = await fs.readFile(join(repoRoot, "moonlighter.config.yaml"), "utf-8");
-  const cfg = loadConfig(process.env, yamlText);
+  let cfg = loadConfig(process.env, yamlText);
+
+  // Check for demo mode
+  const isDemo = opts["demo"] === true;
+  if (isDemo) {
+    // In demo mode, use DEMO_DATABASE_URL and override config
+    cfg = createDemoConfig(repoRoot, cfg);
+    process.env["DATABASE_URL"] = cfg.secrets.databaseUrl;
+  }
 
   // Create db connection
   const { db, pool } = createDb(cfg.secrets.databaseUrl);
@@ -135,6 +148,11 @@ async function main(): Promise<void> {
   // Migrate database
   await migrate(db);
 
+  // In demo mode, seed the demo repo
+  if (isDemo) {
+    await seedDemoRepo(repoRoot);
+  }
+
   // Check for a running night that needs to be continued
   let nightId: string;
   const existingNightId = await latestRunningNight(db);
@@ -172,8 +190,12 @@ async function main(): Promise<void> {
   process.on("SIGTERM", handleSignal);
 
   // Build deps
-  const sonar = createSonar(cfg);
-  const github = createGitHub(cfg);
+  const demoDir = join(repoRoot, ".demo");
+  const githubStateFile = join(demoDir, "github.json");
+  const originDir = join(demoDir, "origin.git");
+  
+  const sonar = isDemo ? createDemoSonar(githubStateFile) : createSonar(cfg);
+  const github = isDemo ? createDemoGitHub(githubStateFile, originDir) : createGitHub(cfg);
   const store = createDbStore(db);
   const model = createModelProvider(cfg);
 
@@ -197,7 +219,7 @@ async function main(): Promise<void> {
     store,
     model,
     log,
-    promptDir: join("runs", "prompts"),
+    promptDir: join(repoRoot, "runs", "prompts"),
   };
 
   // Determine options
@@ -209,7 +231,7 @@ async function main(): Promise<void> {
   
   const maxItems = isResume ? 0 : (typeof maxItemsStr === "string" ? parseInt(maxItemsStr, 10) : 50);
   const hours = typeof hoursStr === "string" ? parseFloat(hoursStr) : 7;
-  const budget = typeof budgetStr === "string" ? parseFloat(budgetStr) : 10;
+  const budget = isDemo ? 1 : (typeof budgetStr === "string" ? parseFloat(budgetStr) : 10);
 
   const nightOpts = {
     maxItems,

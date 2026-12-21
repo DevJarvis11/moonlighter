@@ -86,9 +86,13 @@ export function buildFixPrompt(
   parts.push("Make the smallest change that resolves this specific issue without changing behavior.");
   parts.push("Do not add suppression comments (NOSONAR, noqa, type: ignore).");
 
-  // Test command
+  // Test command with file-specific instructions
   parts.push("");
-  parts.push(`Test command: ${opts.testCommand.join(" ")}`);
+  const testPath = relatedTestPath(issue.file);
+  const testFileHint = testPath
+    ? `<the test file for this module, e.g. ${testPath} when the file is ${issue.file}>`
+    : "run the full test command";
+  parts.push(`To check your change, run only the related tests: ${opts.testCommand.join(" ")} ${testFileHint}. The environment is already installed; do not install anything.`);
 
   // Max files constraint
   parts.push(`Max files to change: ${String(opts.maxFiles)}`);
@@ -98,6 +102,42 @@ export function buildFixPrompt(
   parts.push("If this issue cannot be fixed without changing behavior, make no change and explain why in one sentence.");
 
   return parts.join("\n");
+}
+
+/**
+ * Compute the related test path for a given source file.
+ * - plugins/<name>.py -> tests/plugins/test_<name>.py
+ * - tests/... files -> the file itself
+ * - otherwise null
+ */
+export function relatedTestPath(file: string): string | null {
+  // If it's already a test file, return it directly
+  if (file.startsWith("tests/")) {
+    return file;
+  }
+  
+  // Handle streamlink plugins pattern: src/streamlink/plugins/<name>.py -> tests/plugins/test_<name>.py
+  const pluginsMatch = file.match(/^src\/streamlink\/plugins\/([^/]+\.py)$/);
+  if (pluginsMatch) {
+    const pluginName = pluginsMatch[1];
+    return `tests/plugins/test_${pluginName}`;
+  }
+  
+  // Handle generic src/... pattern for other modules
+  const srcMatch = file.match(/^src\/(.+\.py)$/);
+  if (srcMatch) {
+    const modulePath = srcMatch[1];
+    // Convert path to test path: src/streamlink/utils/crypto.py -> tests/streamlink/utils/test_crypto.py
+    const parts = modulePath.split("/");
+    const lastPart = parts.pop();
+    if (lastPart) {
+      parts.push(`test_${lastPart}`);
+    }
+    return `tests/${parts.join("/")}`;
+  }
+  
+  // No mapping found
+  return null;
 }
 
 /**

@@ -11,6 +11,7 @@ const TargetSchema = z.object({
   sonarOrganization: z.string(),
   worktreeRoot: z.string(),
   testCommand: z.array(z.string()),
+  setupCommand: z.array(z.string()).min(1).optional(),
 });
 
 // Rules (all required)

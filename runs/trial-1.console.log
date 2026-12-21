@@ -1,0 +1,22 @@
+$ tsx apps/crew/src/main.ts run --max-items 3 --hours 1 --budget 3
+{"level":30,"time":1797831963830,"pid":3704324,"hostname":"QGW-L349","found":97,"eligible":13,"queued":13,"msg":"scout completed"}
+{"level":30,"time":1797831963838,"pid":3704324,"hostname":"QGW-L349","issueKey":"AaKE9WLMMiYttWTswFPu","attempt":0,"msg":"Starting fresh run"}
+(node:3704324) [OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT] Warning: tool calls re-run on resume: no durable tool journal. Set up a tool journal, or move effects after the last workflowInterrupt() call; see https://docs.futureagi.com/docs/omega/orchestration/workflows-execution#pause-inside-a-tool-step
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"level":30,"time":1797831964624,"pid":3704324,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/worktrees/AaKE9WLMMiYttWTswFPu","issueKey":"AaKE9WLMMiYttWTswFPu","msg":"Worktree prepared"}
+{"level":30,"time":1797831964665,"pid":3704324,"hostname":"QGW-L349","issueKey":"AaKE9WLNMiYttWTswFPz","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":1797831965443,"pid":3704324,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/worktrees/AaKE9WLNMiYttWTswFPz","issueKey":"AaKE9WLNMiYttWTswFPz","msg":"Worktree prepared"}
+{"level":30,"time":1797831965461,"pid":3704324,"hostname":"QGW-L349","issueKey":"AaKE9WKbMiYttWTswFPi","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":1797831966798,"pid":3704324,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/worktrees/AaKE9WKbMiYttWTswFPi","issueKey":"AaKE9WKbMiYttWTswFPi","msg":"Worktree prepared"}
+{
+  "nightId": "2026-12-21-1115",
+  "merged": 0,
+  "parked": 0,
+  "failed": 3,
+  "requeued": 0,
+  "reverted": 0,
+  "costUsd": 0,
+  "debtBefore": 675,
+  "debtAfter": 675,
+  "stoppedBy": "max_items"
+}

@@ -479,4 +479,47 @@ describe("runNight", () => {
     // Item became parked after revert
     expect(result.parked).toBe(1);
   });
+
+  it("a failed workflow marks a still-in-progress item failed with the step error", async () => {
+    const { deps, fakeQueries } = setupFakes();
+    const inProgressItem = createFakeWorkItem({ id: 1, status: "in_progress" });
+
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValue([inProgressItem]);
+    vi.mocked(fakeQueries.nextQueued!).mockResolvedValue(null);
+    // getItem returns the item still in_progress (workflow didn't update it)
+    vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...inProgressItem, status: "in_progress" });
+
+    const resumeOrRunFn = vi.fn().mockResolvedValue({
+      status: "failed",
+      resumed: false,
+      steps: ["prepare", "fix"],
+      error: "fix: Tirion failed to apply changes",
+    });
+
+    const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+    const opts = createOpts({ hours: 0 });
+
+    const result = await runNight({ ...deps, scoutFn, resumeOrRunFn, q: fakeQueries } as NightDeps, opts);
+
+    expect(result.failed).toBe(1);
+    // Should have logged the failure
+    expect((deps.log!.warn as ReturnType<typeof vi.fn>)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        issueKey: inProgressItem.issueKey,
+        status: "failed",
+        error: "fix: Tirion failed to apply changes",
+      }),
+      "item failed"
+    );
+    // Should have updated the item to failed with the step error
+    expect(fakeQueries.updateItem).toHaveBeenCalledWith(
+      expect.anything(),
+      1,
+      expect.objectContaining({
+        status: "failed",
+        parkReason: "fix: Tirion failed to apply changes",
+      })
+    );
+  });
 });

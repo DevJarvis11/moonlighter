@@ -10,7 +10,7 @@ describe("loadConfig", () => {
     DATABASE_URL: "postgresql://localhost:5432/test",
   };
 
-  it("parses the repo config", () => {
+  it("parses the repo config with setup command", () => {
     const yamlPath = new URL(
       "../../../moonlighter.config.yaml",
       import.meta.url
@@ -19,6 +19,8 @@ describe("loadConfig", () => {
     const config = loadConfig(fullEnv, yamlText);
     expect(config.limits.maxAttempts).toBe(3);
     expect(config.rules.allow).toContain("python:S4790");
+    // setupCommand is optional but present in the config
+    expect(config.target.setupCommand).toEqual(["uv", "sync", "--frozen", "--group", "test"]);
   });
 
   it("rejects missing GH_TOKEN", () => {
@@ -56,5 +58,44 @@ describe("loadConfig", () => {
     expect(() => {
       loadConfig(envWithoutBedrockKey, "");
     }).toThrow(/AWS_BEARER_TOKEN_BEDROCK/);
+  });
+  
+  it("accepts config without setupCommand", () => {
+    const yamlWithoutSetup = `
+target:
+  repoPath: "/test"
+  owner: "test"
+  repo: "test"
+  baseBranch: "main"
+  sonarProjectKey: "test"
+  sonarOrganization: "test"
+  worktreeRoot: "/tmp/wt"
+  testCommand:
+    - "pytest"
+rules:
+  allow:
+    - "python:S4790"
+  playbooks: {}
+limits:
+  maxFilesPerPr: 3
+  maxLinesPerPr: 40
+  maxAttempts: 3
+  maxEffortMinutes: 30
+  forbiddenPaths: []
+model:
+  id: "test"
+  name: "Test"
+  baseUrl: "https://example.com"
+  inputPerMillionUsd: 1.0
+  outputPerMillionUsd: 1.0
+tirion:
+  bin: "tirion"
+  timeoutSec: 60
+polling:
+  intervalMs: 1000
+  gateTimeoutMs: 1000
+`;
+    const config = loadConfig(fullEnv, yamlWithoutSetup);
+    expect(config.target.setupCommand).toBeUndefined();
   });
 });

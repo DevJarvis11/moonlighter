@@ -15,6 +15,9 @@ export interface RunItemResult {
   status: string;
   resumed: boolean;
   steps: string[];
+  fromSuperstep?: number;
+  nextNodeIds?: string[];
+  error?: string;
 }
 
 /**
@@ -87,10 +90,21 @@ export async function runItem(
 
   const steps = result.steps.map((s) => s.nodeId);
 
+  // Extract error from failed step if workflow failed
+  let error: string | undefined;
+  if (result.status === "failed") {
+    const failedStep = result.steps.find((s) => s.error);
+    if (failedStep?.error) {
+      const stepInfo = failedStep.nodeId ? `${failedStep.nodeId}: ` : "";
+      error = `${stepInfo}${failedStep.error}`.slice(0, 300);
+    }
+  }
+
   return {
     status: result.status,
     resumed: false,
     steps,
+    error,
   };
 }
 
@@ -200,6 +214,9 @@ export async function resumeOrRun(
     return runItem(item, deps);
   }
 
+  const cpMeta = checkpoint.checkpoint as { phase?: string; superstep?: number };
+  const fromSuperstep = cpMeta.superstep ?? 0;
+  
   const result = await runner.resume(
     workflow,
     { input },
@@ -207,10 +224,30 @@ export async function resumeOrRun(
   );
 
   const steps = result.steps.map((s) => s.nodeId);
+  const nextNodeIds = steps.slice(1); // All nodes after the resumed one
+  
+  // Extract error from failed step if workflow failed
+  let error: string | undefined;
+  if (result.status === "failed") {
+    const failedStep = result.steps.find((s) => s.error);
+    if (failedStep?.error) {
+      const stepInfo = failedStep.nodeId ? `${failedStep.nodeId}: ` : "";
+      error = `${stepInfo}${failedStep.error}`.slice(0, 300);
+    }
+  }
+  
+  // Log resumed message with checkpoint info
+  log.info(
+    { issueKey: item.issueKey, fromSuperstep, nextNodeIds },
+    "resumed"
+  );
 
   return {
     status: result.status,
     resumed: true,
     steps,
+    fromSuperstep,
+    nextNodeIds,
+    error,
   };
 }

@@ -164,6 +164,7 @@ async function processItem(
       return { status: "failed" };
     }
 
+    // Handle stored status
     if (updatedItem.status === "merged") {
       // Run git fetch
       try {
@@ -179,14 +180,14 @@ async function processItem(
       return { status: "parked" };
     } else if (updatedItem.status === "queued") {
       return { status: "requeued" };
-    } else if (updatedItem.status === "failed" || result.status === "in_progress") {
-      // If still in_progress or workflow didn't succeed, mark as failed
-      if (result.status !== "succeeded") {
-        await queries.updateItem(db, item.id, {
-          status: "failed",
-          parkReason: `workflow ${result.status}`,
-        });
-      }
+    } else {
+      // Any other status (in_progress, failed) - mark as failed
+      const errorReason = result.error ?? `workflow ${result.status}`;
+      log.warn({ issueKey: item.issueKey, status: result.status, error: result.error }, "item failed");
+      await queries.updateItem(db, item.id, {
+        status: "failed",
+        parkReason: errorReason,
+      });
       return { status: "failed" };
     }
 
