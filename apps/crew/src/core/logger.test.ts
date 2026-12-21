@@ -108,4 +108,31 @@ describe("createLogger", () => {
     expect(contents).not.toContain("abc123");
     expect(contents).toContain("[Redacted]");
   });
+
+  it("includes ISO timestamp, nightId base, and omits pid/hostname", () => {
+    const logger = createLogger({ nightId, runsDir: tmpDir });
+    const logFile = path.join(tmpDir, `${nightId}.jsonl`);
+
+    logger.info({ token: "secret-value" });
+
+    const contents = fs.readFileSync(logFile, "utf-8");
+    const lines = contents.trim().split("\n");
+    expect(lines.length).toBeGreaterThan(0);
+
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+
+    // time should be an ISO-8601 string
+    expect(typeof parsed.time).toBe("string");
+    expect(parsed.time).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+
+    // nightId should be present in base
+    expect(parsed.nightId).toBe(nightId);
+
+    // pid and hostname should be absent
+    expect(parsed).not.toHaveProperty("pid");
+    expect(parsed).not.toHaveProperty("hostname");
+
+    // token should be redacted
+    expect(parsed.token).toBe("[Redacted]");
+  });
 });

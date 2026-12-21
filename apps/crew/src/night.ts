@@ -310,6 +310,7 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
   // Helper to record events
   const recordEvent = async (kind: string, data: unknown, workItemId?: number | null) => {
     await queries.recordEvent(db, { nightId, workItemId, kind, data });
+    log.info({ event: kind, workItemId: workItemId ?? undefined, data }, kind);
   };
 
   // Wrap github.openPr to intercept PR opening
@@ -540,7 +541,6 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
           costUsd: spend,
           elapsedMin: Math.floor(totalElapsedMs / 60000),
         };
-        log.info(heartbeatData, "heartbeat");
         await recordEvent("heartbeat", heartbeatData);
         lastHeartbeatTime = now();
       }
@@ -568,7 +568,6 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
         costUsd: spend,
         elapsedMin: Math.floor(totalElapsedMs / 60000),
       };
-      log.info(heartbeatData, "heartbeat");
       await recordEvent("heartbeat", heartbeatData);
       lastHeartbeatTime = now();
     }
@@ -606,7 +605,6 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
                 costUsd: spend,
                 elapsedMin: Math.floor(totalElapsedMs / 60000),
               };
-              log.info(heartbeatData, "heartbeat");
               await recordEvent("heartbeat", heartbeatData);
               lastHeartbeatTime = now();
             }

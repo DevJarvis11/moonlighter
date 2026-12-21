@@ -47,6 +47,8 @@ export function createLogger(opts: {
   const logger = pino(
     {
       level: "info",
+      timestamp: pino.stdTimeFunctions.isoTime,
+      base: { nightId },
       redact: {
         paths: redact,
         censor: "[Redacted]",
