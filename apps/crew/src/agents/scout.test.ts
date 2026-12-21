@@ -36,6 +36,7 @@ function makeConfig(): Config {
     },
     rules: {
       allow: ["python:S4790", "python:S1763", "python:S5863"],
+      approvalOnly: [],
       playbooks: {},
     },
     limits: {
@@ -80,6 +81,7 @@ describe("selectCandidates", () => {
 
     const selected = selectCandidates(issues, {
       allow: ["python:S4790", "python:S1763", "python:S5863"],
+      approvalOnly: [],
       forbidden: [".github/**"],
       maxEffortMinutes: 30,
       openPrFiles: new Set(),
@@ -98,6 +100,7 @@ describe("selectCandidates", () => {
 
     const selected = selectCandidates(issues, {
       allow: ["python:S4790", "python:S1763"],
+      approvalOnly: [],
       forbidden: [],
       maxEffortMinutes: 30,
       openPrFiles: new Set(["src/main.py"]), // has open PR
@@ -117,6 +120,7 @@ describe("selectCandidates", () => {
 
     const selected = selectCandidates(issues, {
       allow: ["python:S4790", "python:S1763", "python:S5863"],
+      approvalOnly: [],
       forbidden: [],
       maxEffortMinutes: 30,
       openPrFiles: new Set(),
@@ -139,6 +143,7 @@ describe("selectCandidates", () => {
 
     const selected = selectCandidates(issues, {
       allow: ["python:S4790", "python:S1763", "python:S5863"],
+      approvalOnly: [],
       forbidden: [],
       maxEffortMinutes: 30,
       openPrFiles: new Set(),
@@ -157,6 +162,7 @@ describe("selectCandidates", () => {
 
     const selected = selectCandidates(issues, {
       allow: ["python:S4790", "python:S1763"],
+      approvalOnly: [],
       forbidden: [],
       maxEffortMinutes: 30,
       openPrFiles: new Set(),
@@ -175,6 +181,7 @@ describe("selectCandidates", () => {
 
     const selected = selectCandidates(issues, {
       allow: ["python:S4790", "python:S1763"],
+      approvalOnly: [],
       forbidden: [],
       maxEffortMinutes: 30,
       openPrFiles: new Set(),
@@ -193,6 +200,7 @@ describe("selectCandidates", () => {
 
     const selected = selectCandidates(issues, {
       allow: ["python:S4790", "python:S1763"],
+      approvalOnly: [],
       forbidden: [],
       maxEffortMinutes: 30,
       openPrFiles: new Set(),
@@ -201,6 +209,46 @@ describe("selectCandidates", () => {
 
     // MAJOR should come before UNKNOWN
     expect(selected.map((i) => i.key)).toEqual(["ISSUE-A", "ISSUE-B"]);
+  });
+
+  it("approval-only rule is eligible", () => {
+    const issues: SonarIssue[] = [
+      makeIssue({ key: "ISSUE-1", rule: "python:S4790", file: "src/main.py", severity: "MAJOR", effortMin: 5 }),
+      makeIssue({ key: "ISSUE-2", rule: "python:S1763", file: "src/util.py", severity: "MAJOR", effortMin: 5 }), // approval-only
+      makeIssue({ key: "ISSUE-3", rule: "python:S9999", file: "src/other.py", severity: "MAJOR", effortMin: 5 }), // Not allowed
+    ];
+
+    const selected = selectCandidates(issues, {
+      allow: ["python:S4790"],
+      approvalOnly: ["python:S1763"],
+      forbidden: [],
+      maxEffortMinutes: 30,
+      openPrFiles: new Set(),
+      known: new Set(),
+    });
+
+    expect(selected).toHaveLength(2);
+    expect(selected.map((i) => i.key)).toEqual(["ISSUE-1", "ISSUE-2"]);
+  });
+
+  it("allow-list issues rank before approval-only", () => {
+    const issues: SonarIssue[] = [
+      makeIssue({ key: "ISSUE-A", rule: "python:S1763", file: "src/a.py", severity: "BLOCKER", effortMin: 5 }), // approval-only, high severity
+      makeIssue({ key: "ISSUE-B", rule: "python:S4790", file: "src/b.py", severity: "MINOR", effortMin: 5 }), // allow-list, low severity
+      makeIssue({ key: "ISSUE-C", rule: "python:S5863", file: "src/c.py", severity: "MAJOR", effortMin: 5 }), // approval-only
+    ];
+
+    const selected = selectCandidates(issues, {
+      allow: ["python:S4790"],
+      approvalOnly: ["python:S1763", "python:S5863"],
+      forbidden: [],
+      maxEffortMinutes: 30,
+      openPrFiles: new Set(),
+      known: new Set(),
+    });
+
+    // ISSUE-B (allow-list) comes first even though MINOR, then approval-only sorted by severity
+    expect(selected.map((i) => i.key)).toEqual(["ISSUE-B", "ISSUE-A", "ISSUE-C"]);
   });
 });
 

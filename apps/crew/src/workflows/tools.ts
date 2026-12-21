@@ -331,12 +331,23 @@ export function createFixTools(deps: FixDeps, item: WorkItem) {
       prNumber: "number",
     },
     execute: async (input: { sha: string; prNumber: number }) => {
+      // Check if this is an approval-only rule
+      if (cfg.rules.approvalOnly.includes(item.rule)) {
+        await github.addLabels(input.prNumber, ["awaiting-approval"]);
+        await store.updateItem(item.id, {
+          status: "parked",
+          parkReason: `awaiting approval: quality gate passed, PR #${String(input.prNumber)}`,
+        });
+        log.info({ issueKey, prNumber: input.prNumber }, "Awaiting human approval");
+        return { merged: false, awaitingApproval: true };
+      }
+
       const result = await github.mergePr(input.prNumber, input.sha);
 
       if (result === "merged" || result === "already_merged") {
         await store.updateItem(item.id, { status: "merged" });
         log.info({ issueKey, prNumber: input.prNumber, result }, "PR merged");
-        return { merged: true };
+        return { merged: true, awaitingApproval: false };
       }
 
       // Conflict or not mergeable
@@ -346,7 +357,7 @@ export function createFixTools(deps: FixDeps, item: WorkItem) {
         parkReason: `merge ${result}`,
       });
       log.warn({ issueKey, prNumber: input.prNumber, result }, "PR not merged");
-      return { merged: false };
+      return { merged: false, awaitingApproval: false };
     },
   });
 

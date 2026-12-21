@@ -24,6 +24,7 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
     },
     rules: {
       allow: [],
+      approvalOnly: [],
       playbooks: {},
     },
     limits: {

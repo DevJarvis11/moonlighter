@@ -19,6 +19,7 @@ export interface DashboardRows {
     status: string;
     prNumber: number | null;
     effortMin: number;
+    parkReason: string | null;
   }>;
   events: Array<{
     kind: string;
@@ -53,6 +54,7 @@ export interface DashboardState {
   counts: {
     merged: number;
     parked: number;
+    awaitingApproval: number;
     failed: number;
     queued: number;
   };
@@ -98,7 +100,7 @@ export function buildDashboardState(
         hours: 0,
       },
       now: null,
-      counts: { merged: 0, parked: 0, failed: 0, queued: 0 },
+      counts: { merged: 0, parked: 0, awaitingApproval: 0, failed: 0, queued: 0 },
       debt: { before: 0, current: 0 },
       spend: { usd: 0, budgetUsd: 0 },
       prs: [],
@@ -224,7 +226,8 @@ export function buildDashboardState(
   // Compute counts
   const counts = {
     merged: items.filter((i) => i.status === "merged").length,
-    parked: items.filter((i) => i.status === "parked").length,
+    parked: items.filter((i) => i.status === "parked" && !i.parkReason?.startsWith("awaiting approval")).length,
+    awaitingApproval: items.filter((i) => i.status === "parked" && i.parkReason?.startsWith("awaiting approval")).length,
     failed: items.filter((i) => i.status === "failed").length,
     queued: items.filter((i) => i.status === "queued").length,
   };

@@ -258,6 +258,7 @@ describe("demo", () => {
         },
         rules: {
           allow: ["python:S4790"],
+          approvalOnly: [],
           playbooks: {},
         },
         limits: {

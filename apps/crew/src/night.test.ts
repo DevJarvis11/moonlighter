@@ -122,10 +122,22 @@ function setupFakes(): { deps: Partial<NightDeps>; fakeQueries: Partial<NightQue
       cfg: {
         target: {
           repoPath: "/tmp/repo",
+          owner: "test",
+          repo: "test",
           baseBranch: "main",
+          sonarProjectKey: "test",
+          sonarOrganization: "test",
+          worktreeRoot: "/tmp/worktrees",
+          testCommand: ["test"],
         },
-        rules: {},
-        limits: {},
+        rules: { allow: [], approvalOnly: [], playbooks: {} },
+        limits: {
+          maxFilesPerPr: 3,
+          maxLinesPerPr: 40,
+          maxAttempts: 3,
+          maxEffortMinutes: 30,
+          forbiddenPaths: [],
+        },
         model: {
           id: "test-model",
           name: "Test Model",
@@ -142,9 +154,12 @@ function setupFakes(): { deps: Partial<NightDeps>; fakeQueries: Partial<NightQue
           gateTimeoutMs: 60000,
         },
         secrets: {
+          bedrockKey: "test",
+          sonarToken: "test",
           ghToken: "test-token",
+          databaseUrl: "postgres://test",
         },
-      } as NightDeps["cfg"],
+      },
       log: fakeLog,
       nightId: "2025-01-01-0000",
       sonar: fakeSonar as unknown as NightDeps["sonar"],

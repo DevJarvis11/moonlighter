@@ -17,6 +17,7 @@ const TargetSchema = z.object({
 // Rules (all required)
 const RulesSchema = z.object({
   allow: z.array(z.string()),
+  approvalOnly: z.array(z.string()).default([]),
   playbooks: z.record(z.string(), z.string()),
 });
 

@@ -17,6 +17,7 @@ function makeConfig(): Config {
     },
     rules: {
       allow: ["python:S4790"],
+      approvalOnly: [],
       playbooks: {},
     },
     limits: {

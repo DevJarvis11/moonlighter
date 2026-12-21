@@ -21,6 +21,7 @@ describe("buildDashboardState", () => {
       status: string;
       prNumber: number | null;
       effortMin: number;
+      parkReason: string | null;
     }>,
     events: [] as Array<{ kind: string; data: unknown; workItemId: number | null; at: Date }>,
     checkpoints: [] as Array<{
@@ -54,6 +55,7 @@ describe("buildDashboardState", () => {
           status: "in_progress",
           prNumber: null,
           effortMin: 5,
+          parkReason: null,
         },
       ],
       checkpoints: [
@@ -82,6 +84,7 @@ describe("buildDashboardState", () => {
           status: "in_progress",
           prNumber: null,
           effortMin: 5,
+          parkReason: null,
         },
       ],
       checkpoints: [
@@ -109,6 +112,7 @@ describe("buildDashboardState", () => {
           status: "in_progress",
           prNumber: null,
           effortMin: 5,
+          parkReason: null,
         },
       ],
       checkpoints: [
@@ -136,6 +140,7 @@ describe("buildDashboardState", () => {
           status: "in_progress",
           prNumber: null,
           effortMin: 5,
+          parkReason: null,
         },
       ],
       checkpoints: [
@@ -163,6 +168,7 @@ describe("buildDashboardState", () => {
           status: "in_progress",
           prNumber: null,
           effortMin: 5,
+          parkReason: null,
         },
       ],
       checkpoints: [
@@ -190,6 +196,7 @@ describe("buildDashboardState", () => {
           status: "in_progress",
           prNumber: null,
           effortMin: 5,
+          parkReason: null,
         },
       ],
       checkpoints: [
@@ -217,6 +224,7 @@ describe("buildDashboardState", () => {
           status: "in_progress",
           prNumber: null,
           effortMin: 5,
+          parkReason: null,
         },
       ],
       checkpoints: [
@@ -236,12 +244,12 @@ describe("buildDashboardState", () => {
     const rows = {
       ...baseRows,
       items: [
-        { id: 1, issueKey: "TEST-1", rule: "r1", file: "f1.ts", status: "merged", prNumber: 1, effortMin: 5 },
-        { id: 2, issueKey: "TEST-2", rule: "r2", file: "f2.ts", status: "merged", prNumber: 2, effortMin: 5 },
-        { id: 3, issueKey: "TEST-3", rule: "r3", file: "f3.ts", status: "parked", prNumber: null, effortMin: 5 },
-        { id: 4, issueKey: "TEST-4", rule: "r4", file: "f4.ts", status: "failed", prNumber: null, effortMin: 5 },
-        { id: 5, issueKey: "TEST-5", rule: "r5", file: "f5.ts", status: "queued", prNumber: null, effortMin: 5 },
-        { id: 6, issueKey: "TEST-6", rule: "r6", file: "f6.ts", status: "queued", prNumber: null, effortMin: 5 },
+        { id: 1, issueKey: "TEST-1", rule: "r1", file: "f1.ts", status: "merged", prNumber: 1, effortMin: 5, parkReason: null },
+        { id: 2, issueKey: "TEST-2", rule: "r2", file: "f2.ts", status: "merged", prNumber: 2, effortMin: 5, parkReason: null },
+        { id: 3, issueKey: "TEST-3", rule: "r3", file: "f3.ts", status: "parked", prNumber: null, effortMin: 5, parkReason: null },
+        { id: 4, issueKey: "TEST-4", rule: "r4", file: "f4.ts", status: "failed", prNumber: null, effortMin: 5, parkReason: null },
+        { id: 5, issueKey: "TEST-5", rule: "r5", file: "f5.ts", status: "queued", prNumber: null, effortMin: 5, parkReason: null },
+        { id: 6, issueKey: "TEST-6", rule: "r6", file: "f6.ts", status: "queued", prNumber: null, effortMin: 5, parkReason: null },
       ],
     };
     const state = buildDashboardState(rows, baseCfg, new Date());
@@ -272,8 +280,8 @@ describe("buildDashboardState", () => {
     const rows = {
       ...baseRows,
       items: [
-        { id: 1, issueKey: "TEST-1", rule: "r1", file: "f1.ts", status: "merged", prNumber: 1, effortMin: 5 },
-        { id: 2, issueKey: "TEST-2", rule: "r2", file: "f2.ts", status: "merged", prNumber: 2, effortMin: 10 },
+        { id: 1, issueKey: "TEST-1", rule: "r1", file: "f1.ts", status: "merged", prNumber: 1, effortMin: 5, parkReason: null },
+        { id: 2, issueKey: "TEST-2", rule: "r2", file: "f2.ts", status: "merged", prNumber: 2, effortMin: 10, parkReason: null },
       ],
       events: [
         {
@@ -349,9 +357,9 @@ describe("buildDashboardState", () => {
     const rows = {
       ...baseRows,
       items: [
-        { id: 1, issueKey: "TEST-1", rule: "rule1", file: "file1.ts", status: "merged", prNumber: 42, effortMin: 5 },
-        { id: 2, issueKey: "TEST-2", rule: "rule2", file: "file2.ts", status: "parked", prNumber: 43, effortMin: 5 },
-        { id: 3, issueKey: "TEST-3", rule: "rule3", file: "file3.ts", status: "queued", prNumber: null, effortMin: 5 },
+        { id: 1, issueKey: "TEST-1", rule: "rule1", file: "file1.ts", status: "merged", prNumber: 42, effortMin: 5, parkReason: null },
+        { id: 2, issueKey: "TEST-2", rule: "rule2", file: "file2.ts", status: "parked", prNumber: 43, effortMin: 5, parkReason: null },
+        { id: 3, issueKey: "TEST-3", rule: "rule3", file: "file3.ts", status: "queued", prNumber: null, effortMin: 5, parkReason: null },
       ],
     };
     const state = buildDashboardState(rows, baseCfg, new Date());
@@ -429,7 +437,7 @@ describe("buildDashboardState", () => {
     const rows = {
       ...baseRows,
       items: [
-        { id: 1, issueKey: "TEST-1", rule: "r1", file: "src/test.ts", status: "merged", prNumber: 42, effortMin: 5 },
+        { id: 1, issueKey: "TEST-1", rule: "r1", file: "src/test.ts", status: "merged", prNumber: 42, effortMin: 5, parkReason: null },
       ],
       events: [
         {
@@ -553,5 +561,19 @@ describe("buildDashboardState", () => {
     expect(state.night.id).toBe("");
     expect(state.night.status).toBe("finished");
     expect(state.night.elapsedMin).toBe(0);
+  });
+
+  it("counts awaiting approval separately from parked", () => {
+    const rows = {
+      ...baseRows,
+      items: [
+        { id: 1, issueKey: "TEST-1", rule: "r1", file: "f1.ts", status: "parked", prNumber: 1, effortMin: 5, parkReason: "awaiting approval: quality gate passed, PR #1" },
+        { id: 2, issueKey: "TEST-2", rule: "r2", file: "f2.ts", status: "parked", prNumber: null, effortMin: 5, parkReason: "Too complex" },
+        { id: 3, issueKey: "TEST-3", rule: "r3", file: "f3.ts", status: "parked", prNumber: 2, effortMin: 5, parkReason: "merge conflict" },
+      ],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.counts.awaitingApproval).toBe(1);
+    expect(state.counts.parked).toBe(2);
   });
 });

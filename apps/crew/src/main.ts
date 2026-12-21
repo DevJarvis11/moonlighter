@@ -134,6 +134,7 @@ async function main(): Promise<void> {
 
     const candidates = selectCandidates(issues, {
       allow: cfg.rules.allow,
+      approvalOnly: cfg.rules.approvalOnly,
       forbidden: cfg.limits.forbiddenPaths,
       maxEffortMinutes: cfg.limits.maxEffortMinutes,
       openPrFiles,

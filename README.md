@@ -134,7 +134,8 @@ So the crew is built to distrust its own fixes:
 
 | Safeguard | Where |
 |---|---|
-| Rule allowlist: only rules we have a reliable recipe for are fixed automatically | `moonlighter.config.yaml` → `rules.allow` |
+| Rule allowlist: only rules we have a reliable recipe for are merged automatically | `moonlighter.config.yaml` → `rules.allow` |
+| Approval-only rules: risky rewrites are fixed and must pass the gate, but are never merged by the crew | `rules.approvalOnly` |
 | Per-rule fix recipes in the prompt (e.g. S4790 → add `usedforsecurity=False`, never change the algorithm) | `rules.playbooks` |
 | Diff guard: size limits, forbidden paths, no suppression comments, no removed `yield`, no empty diff | `apps/crew/src/core/guards.ts` |
 | Independent reviewer agent that fails closed | `apps/crew/src/agents/reviewer.ts` |
@@ -275,7 +276,7 @@ Needs Docker, Node ≥ 22.18, pnpm and python3, and **no API keys**. The demo:
 | Section | Key settings |
 |---|---|
 | `target` | repo path, owner/repo, base branch, SonarQube project, worktree root, `setupCommand` (`uv sync --frozen --group test`), `testCommand` |
-| `rules` | `allow`: rules fixed automatically (S4790, S5863, S1845, S1763); `playbooks`: a fix recipe per rule |
+| `rules` | `allow`: rules fixed and merged automatically (S4790, S5863, S1845, S1763); `approvalOnly`: rules fixed, reviewed and gated but never merged by the crew (S8786, regex backtracking), labelled `awaiting-approval` and listed under "Ready for your approval" in the Morning Report; `playbooks`: a fix recipe per rule |
 | `limits` | 3 files and 40 lines per PR, 3 attempts, 30-minute effort ceiling, forbidden paths (CI config, lockfiles, `pyproject.toml`, env and secret files) |
 | `model` | provider id, Bedrock model name, endpoint, prices per million tokens (used by the Omega spend ledger) |
 | `tirion` | binary and timeout |
@@ -332,7 +333,7 @@ CI (`.github/workflows/ci.yml`) runs lint, typecheck and the tests with coverage
 
 ## Limitations
 
-- Only rules with a dependable recipe are fixed automatically. Riskier rules (regular-expression rewrites, insecure HTTP, pseudo-random numbers) are left for a human.
+- Only rules with a dependable recipe are merged automatically. Regular-expression rewrites are approval-only: the crew fixes them and the PR must pass the gate, but a human merges. Insecure-HTTP and pseudo-random-number rules are left to people entirely.
 - The free SonarQube Cloud plan analyses PRs only when they target the main branch, and offers no webhooks, so the crew polls.
 - Tirion's own SonarQube checks (Vortex) need a paid Sonar subscription and are not used. The crew enforces the PR quality gate itself.
 - The crew handles one issue at a time. That keeps PRs reviewable and within the hourly limit.

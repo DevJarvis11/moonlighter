@@ -12,6 +12,7 @@ function makeData(overrides: Partial<ReportData> = {}): ReportData {
     debtAfter: 600,
     merged: [],
     parked: [],
+    awaitingApproval: [],
     failed: [],
     incidents: [],
     costUsd: 2.50,
@@ -425,6 +426,95 @@ describe("renderReport", () => {
       const bodyStart = html.indexOf("</style>");
       const body = html.slice(bodyStart);
       expect(body).not.toContain("<div class=\"cost-bar-track\">");
+    });
+  });
+  
+  describe("awaiting approval section", () => {
+    it("renders awaiting approval section above needs coffee in HTML", () => {
+      const data = makeData({
+        awaitingApproval: [{
+          issueKey: "ISSUE-1",
+          rule: "python:S1763",
+          file: "src/auth.py",
+          line: 42,
+          message: "Fix this",
+          prNumber: 100,
+          prUrl: "https://github.com/demo/demo/pull/100",
+          reason: "awaiting approval: quality gate passed, PR #100",
+          attempts: 1,
+        }],
+        parked: [{
+          issueKey: "ISSUE-2",
+          rule: "other:S9999",
+          file: "other.py",
+          line: 10,
+          message: "Other issue",
+          prNumber: null,
+          prUrl: null,
+          reason: "Too complex",
+          attempts: 1,
+        }],
+      });
+      const { html } = renderReport(data, makeEditorial());
+      
+      expect(html).toContain("Ready for your approval");
+      expect(html).toContain("These passed the SonarQube quality gate but touch rules a human must sign off");
+      expect(html).toContain("src/auth.py:42");
+      
+      // Verify section order: merged, then awaiting approval, then needs coffee
+      const awaitingIdx = html.indexOf("Ready for your approval");
+      const needsCoffeeIdx = html.indexOf("Needs your coffee");
+      expect(awaitingIdx).toBeLessThan(needsCoffeeIdx);
+    });
+    
+    it("renders awaiting approval section in Markdown", () => {
+      const data = makeData({
+        awaitingApproval: [{
+          issueKey: "ISSUE-1",
+          rule: "python:S1763",
+          file: "src/auth.py",
+          line: 42,
+          message: "Fix this",
+          prNumber: 100,
+          prUrl: "https://github.com/demo/demo/pull/100",
+          reason: "awaiting approval: quality gate passed, PR #100",
+          attempts: 1,
+        }],
+      });
+      const { md } = renderReport(data, makeEditorial());
+      
+      expect(md).toContain("### Ready for your approval");
+      expect(md).toContain("These passed the SonarQube quality gate but touch rules a human must sign off");
+      expect(md).toContain("src/auth.py:42");
+      expect(md).toContain("[#100](https://github.com/demo/demo/pull/100)");
+    });
+    
+    it("hides awaiting approval section when empty", () => {
+      const data = makeData({ awaitingApproval: [] });
+      const { html, md } = renderReport(data, makeEditorial());
+      
+      expect(html).not.toContain("Ready for your approval");
+      expect(md).not.toContain("### Ready for your approval");
+    });
+    
+    it("shows PR link for awaiting approval items", () => {
+      const data = makeData({
+        awaitingApproval: [{
+          issueKey: "ISSUE-1",
+          rule: "python:S1763",
+          file: "src/auth.py",
+          line: 42,
+          message: "Fix this",
+          prNumber: 100,
+          prUrl: "https://github.com/demo/demo/pull/100",
+          reason: "awaiting approval: quality gate passed, PR #100",
+          attempts: 1,
+        }],
+      });
+      const { html } = renderReport(data, makeEditorial());
+      
+      expect(html).toContain("<a href=\"https://github.com/demo/demo/pull/100\">");
+      expect(html).toContain("#100");
     });
   });
 });

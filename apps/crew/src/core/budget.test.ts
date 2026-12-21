@@ -18,6 +18,7 @@ function createTestConfig(): Config {
     },
     rules: {
       allow: [],
+      approvalOnly: [],
       playbooks: {},
     },
     limits: {

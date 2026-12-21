@@ -63,7 +63,7 @@ function createTestConfig(worktreeRoot: string, repoPath: string, setupCommand?:
     target: { repoPath, owner: "test", repo: "test", baseBranch: "main",
       sonarProjectKey: "test", sonarOrganization: "test", worktreeRoot,
       testCommand: ["true"], setupCommand },
-    rules: { allow: ["python:S4790"], playbooks: { "python:S4790": "Add usedforsecurity=False." } },
+    rules: { allow: ["python:S4790"], approvalOnly: [], playbooks: { "python:S4790": "Add usedforsecurity=False." } },
     limits: { maxFilesPerPr: 3, maxLinesPerPr: 40, maxAttempts: 3, maxEffortMinutes: 30,
       forbiddenPaths: [".github/**"] },
     model: { id: "test-model", name: "Test Model", baseUrl: "https://example.com/api",
@@ -167,7 +167,7 @@ describe("fix-issue workflow", () => {
           apiCalls.mergePr++;
           return Promise.resolve("merged");
         },
-        addLabels: async () => {},
+        addLabels: () => Promise.resolve(),
       },
       git,
       runTirion: async (opts: { cwd: string }) => {
@@ -339,7 +339,7 @@ describe("fix-issue workflow", () => {
       github: {
         openPr: () => Promise.resolve(7),
         mergePr: () => Promise.resolve("merged"),
-        addLabels: async () => {},
+        addLabels: () => Promise.resolve(),
       },
       git,
       runTirion: async (opts: { cwd: string }) => {
@@ -360,5 +360,103 @@ describe("fix-issue workflow", () => {
     expect(existsSync(newPromptDir)).toBe(true);
     // Prompt file should exist
     expect(existsSync(join(newPromptDir, "K1-a1.md"))).toBe(true);
+  });
+
+  it("approval-only rule does not merge, adds awaiting-approval label", async () => {
+    const item = createTestItem({ rule: "python:S1763" });
+    void store.updateItem(item.id, item);
+    let mergePrCalled = false;
+    let addLabelsCalledWith: string[] | null = null;
+    
+    const cfg = createTestConfig(worktreeRoot, cloneDir);
+    cfg.rules.approvalOnly = ["python:S1763"];
+    
+    const deps: FixDeps = {
+      cfg,
+      sonar: {
+        waitForGate: () => Promise.resolve({ result: "OK", conditions: [] }),
+      },
+      github: {
+        openPr: () => {
+          apiCalls.openPr++;
+          return Promise.resolve(7);
+        },
+        mergePr: () => {
+          mergePrCalled = true;
+          return Promise.resolve("merged");
+        },
+        addLabels: (_prNumber: number, labels: string[]) => {
+          addLabelsCalledWith = labels;
+          return Promise.resolve();
+        },
+      },
+      git,
+      runTirion: async (opts: { cwd: string }) => {
+        apiCalls.tirion++;
+        await appendFile(join(opts.cwd, "src/a.py"), "# fixed\n");
+        return { status: "done", exitCode: 0, finalText: "ok", inputTokens: 1, outputTokens: 1, costUsd: 0.01 };
+      },
+      runTests: () => Promise.resolve({ passed: true, tail: "" }),
+      store,
+      model: scriptedModel({ id: "test-model", turns: [{ content: JSON.stringify({ verdict: "approve", reason: "ok" }) }] }),
+      log: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } as unknown as import("pino").Logger,
+      promptDir,
+    };
+    
+    const result = await runItem(item, deps);
+    expect(result.status).toBe("succeeded");
+    expect(mergePrCalled).toBe(false);
+    expect(addLabelsCalledWith).toContain("awaiting-approval");
+    const stored = store.getItem(item.id);
+    expect(stored?.status).toBe("parked");
+    expect(stored?.parkReason).toContain("awaiting approval");
+    expect(stored?.parkReason).toContain("PR #7");
+  });
+
+  it("allow-list rule merges as before", async () => {
+    const item = createTestItem({ rule: "python:S4790" });
+    void store.updateItem(item.id, item);
+    let mergePrCalled = false;
+    let mergePrResult: string | null = null;
+    
+    const cfg = createTestConfig(worktreeRoot, cloneDir);
+    cfg.rules.approvalOnly = ["python:S1763"]; // python:S4790 is NOT in approvalOnly
+    
+    const deps: FixDeps = {
+      cfg,
+      sonar: {
+        waitForGate: () => Promise.resolve({ result: "OK", conditions: [] }),
+      },
+      github: {
+        openPr: () => {
+          apiCalls.openPr++;
+          return Promise.resolve(7);
+        },
+        mergePr: () => {
+          mergePrCalled = true;
+          mergePrResult = "merged";
+          return Promise.resolve("merged");
+        },
+        addLabels: () => Promise.resolve(),
+      },
+      git,
+      runTirion: async (opts: { cwd: string }) => {
+        apiCalls.tirion++;
+        await appendFile(join(opts.cwd, "src/a.py"), "# fixed\n");
+        return { status: "done", exitCode: 0, finalText: "ok", inputTokens: 1, outputTokens: 1, costUsd: 0.01 };
+      },
+      runTests: () => Promise.resolve({ passed: true, tail: "" }),
+      store,
+      model: scriptedModel({ id: "test-model", turns: [{ content: JSON.stringify({ verdict: "approve", reason: "ok" }) }] }),
+      log: { info: vi.fn(), warn: vi.fn(), debug: vi.fn(), error: vi.fn() } as unknown as import("pino").Logger,
+      promptDir,
+    };
+    
+    const result = await runItem(item, deps);
+    expect(result.status).toBe("succeeded");
+    expect(mergePrCalled).toBe(true);
+    expect(mergePrResult).toBe("merged");
+    const stored = store.getItem(item.id);
+    expect(stored?.status).toBe("merged");
   });
 });

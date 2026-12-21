@@ -347,6 +347,24 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
     </div>
     `}
     
+    ${data.awaitingApproval.length > 0 ? `
+    <div class="section">
+      <h2 class="section-heading">Ready for your approval</h2>
+      <p class="empty-state" style="margin-bottom: 24px;">These passed the SonarQube quality gate but touch rules a human must sign off. Review and merge, or close.</p>
+      <ul class="item-list">
+        ${data.awaitingApproval.map(item => `
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">${escapeHtml(item.file)}:${String(item.line)}</span>
+              ${item.prNumber ? `<span class="item-pr-link"><a href="${item.prUrl ?? ""}">#${String(item.prNumber)}</a></span>` : ""}
+            </div>
+            <div class="item-rule-message">${escapeHtml(item.rule)}: ${escapeHtml(item.message)}</div>
+          </li>
+        `).join("")}
+      </ul>
+    </div>
+    ` : ""}
+    
     <div class="section">
       <h2 class="section-heading">Needs your coffee</h2>
       ${needsCoffee.length > 0 ? `
@@ -446,6 +464,16 @@ function renderMd(data: ReportData, editorial: Editorial): string {
     md += `\n`;
   } else {
     md += `No fixes merged overnight.\n\n`;
+  }
+  
+  if (data.awaitingApproval.length > 0) {
+    md += `### Ready for your approval\n\n`;
+    md += `These passed the SonarQube quality gate but touch rules a human must sign off. Review and merge, or close.\n\n`;
+    for (const item of data.awaitingApproval) {
+      const link = item.prNumber ? ` [#${String(item.prNumber)}](${item.prUrl ?? ""})` : "";
+      md += `- ${item.file}:${String(item.line)} — ${item.rule}: ${item.message}${link}\n`;
+    }
+    md += `\n`;
   }
   
   md += `### Needs your coffee\n\n`;

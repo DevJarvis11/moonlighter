@@ -418,6 +418,47 @@ describe("buildReportData", () => {
       expect(result.merged).toHaveLength(0);
       expect(result.failed[0].reason).toBe("Revert PR merged");
     });
+    
+    it("splits awaiting approval items into separate list", () => {
+      const rows = makeRows({
+        items: [
+          makeItem({
+            id: 1,
+            issueKey: "ISSUE-1",
+            rule: "python:S4790",
+            file: "src/hash.py",
+            line: 10,
+            message: "Use secure hash",
+            status: "parked",
+            prNumber: 42,
+            parkReason: "awaiting approval: quality gate passed, PR #42",
+            attempts: 1,
+          }),
+          makeItem({
+            id: 2,
+            issueKey: "ISSUE-2",
+            rule: "python:S1763",
+            file: "src/util.py",
+            line: 20,
+            message: "Fix this",
+            status: "parked",
+            prNumber: 43,
+            parkReason: "Too complex for auto-fix",
+            attempts: 1,
+          }),
+        ],
+        events: [
+          { kind: "item.parked", data: { issueKey: "ISSUE-1", reason: "awaiting approval: quality gate passed, PR #42", prNumber: 42 }, workItemId: 1 },
+          { kind: "item.parked", data: { issueKey: "ISSUE-2", reason: "Too complex for auto-fix" }, workItemId: 2 },
+        ],
+      });
+      const result = buildReportData(rows, cfg);
+      expect(result.awaitingApproval).toHaveLength(1);
+      expect(result.awaitingApproval[0].issueKey).toBe("ISSUE-1");
+      expect(result.awaitingApproval[0].prNumber).toBe(42);
+      expect(result.parked).toHaveLength(1);
+      expect(result.parked[0].issueKey).toBe("ISSUE-2");
+    });
   });
 
   describe("error handling", () => {
@@ -445,6 +486,7 @@ describe("buildReportData", () => {
       expect(result.debtAfter).toBe(80);
       expect(result.merged).toEqual([]);
       expect(result.parked).toEqual([]);
+      expect(result.awaitingApproval).toEqual([]);
       expect(result.failed).toEqual([]);
       expect(result.incidents).toEqual([]);
       expect(result.costUsd).toBe(0);

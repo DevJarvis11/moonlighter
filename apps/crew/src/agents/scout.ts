@@ -40,6 +40,7 @@ export function selectCandidates(
   issues: SonarIssue[],
   ctx: {
     allow: string[];
+    approvalOnly: string[];
     forbidden: string[];
     maxEffortMinutes: number;
     openPrFiles: Set<string>;
@@ -47,12 +48,13 @@ export function selectCandidates(
   }
 ): SonarIssue[] {
   const allowSet = new Set(ctx.allow);
+  const approvalOnlySet = new Set(ctx.approvalOnly);
   const maxEffort = ctx.maxEffortMinutes;
 
   // Filter issues
   const filtered = issues.filter((issue) => {
-    // Rule must be allowed
-    if (!allowSet.has(issue.rule)) {
+    // Rule must be allowed or approval-only
+    if (!allowSet.has(issue.rule) && !approvalOnlySet.has(issue.rule)) {
       return false;
     }
 
@@ -81,8 +83,14 @@ export function selectCandidates(
     return true;
   });
 
-  // Sort: severity descending, then effort ascending, then key ascending
+  // Sort: allow-list first, then approval-only; within each group: severity descending, then effort ascending, then key ascending
   const sorted = filtered.sort((a, b) => {
+    const aAllow = allowSet.has(a.rule);
+    const bAllow = allowSet.has(b.rule);
+    // Allow-list items come first
+    if (aAllow !== bAllow) {
+      return aAllow ? -1 : 1;
+    }
     const sevA = getSeverityOrder(a.severity);
     const sevB = getSeverityOrder(b.severity);
     if (sevA !== sevB) {
@@ -143,6 +151,7 @@ export async function scout(deps: {
   // Select candidates
   const selected = selectCandidates(issues, {
     allow: cfg.rules.allow,
+    approvalOnly: cfg.rules.approvalOnly,
     forbidden: cfg.limits.forbiddenPaths,
     maxEffortMinutes: cfg.limits.maxEffortMinutes,
     openPrFiles,

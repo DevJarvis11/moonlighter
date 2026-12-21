@@ -194,9 +194,12 @@ async function processItem(
       await recordEvent("item.merged", { issueKey: item.issueKey, prNumber: updatedItem.prNumber }, item.id);
       return { status: "merged" };
     } else if (updatedItem.status === "parked") {
-      // Find the parkReason from the workflow result or fallback
-      const parkReason = result.error ?? "parked";
-      await recordEvent("item.parked", { issueKey: item.issueKey, reason: parkReason }, item.id);
+      // Use the item's actual parkReason and prNumber from the database
+      await recordEvent("item.parked", { 
+        issueKey: item.issueKey, 
+        reason: updatedItem.parkReason ?? "parked",
+        prNumber: updatedItem.prNumber,
+      }, item.id);
       return { status: "parked" };
     } else if (updatedItem.status === "queued") {
       // If workflow result is not succeeded, mark as failed even if status is queued

@@ -28,6 +28,7 @@ export interface ReportData {
   debtAfter: number;
   merged: Item[];
   parked: Item[];
+  awaitingApproval: Item[];
   failed: Item[];
   incidents: Incident[];
   costUsd: number;
@@ -183,6 +184,7 @@ export function buildReportData(
   // Classify items by their last outcome this night
   const merged: Item[] = [];
   const parked: Item[] = [];
+  const awaitingApproval: Item[] = [];
   const failed: Item[] = [];
   
   for (const item of items) {
@@ -195,7 +197,13 @@ export function buildReportData(
     if (outcome.kind === "item.merged") {
       merged.push(buildItem(item, outcome.kind, outcome.data));
     } else if (outcome.kind === "item.parked") {
-      parked.push(buildItem(item, outcome.kind, outcome.data));
+      const builtItem = buildItem(item, outcome.kind, outcome.data);
+      // Split awaiting approval items
+      if (builtItem.reason && builtItem.reason.startsWith("awaiting approval")) {
+        awaitingApproval.push(builtItem);
+      } else {
+        parked.push(builtItem);
+      }
     } else if (outcome.kind === "item.failed") {
       failed.push(buildItem(item, outcome.kind, outcome.data));
     }
@@ -211,6 +219,7 @@ export function buildReportData(
     debtAfter,
     merged,
     parked,
+    awaitingApproval,
     failed,
     incidents,
     costUsd,

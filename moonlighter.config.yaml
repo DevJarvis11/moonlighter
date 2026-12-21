@@ -29,10 +29,14 @@ rules:
     - "python:S5863"
     - "python:S1845"
     - "python:S1763"
+  # Fixed, reviewed and gated like the rest, but never merged by the crew: they wait for a human.
+  approvalOnly:
+    - "python:S8786"
   playbooks:
     python:S4790: "Keep the same algorithm. Add `usedforsecurity=False` to the hashlib call (e.g. `hashlib.md5(data, usedforsecurity=False)`). Never switch algorithms: the remote side expects the same digest."
     python:S1763: "If the unreachable code is a bare `yield` after `return` that exists to make the function a generator, replace both lines with `yield from ()`."
     python:S5863: "Bind each side to its own variable first; do not change the values being compared."
+    python:S8786: "Rewrite only the flagged regular expression so it cannot backtrack super-linearly while matching exactly the same strings as before. Typical fix: replace overlapping or nested quantifiers (for example `.*?X.*?`, `\\s*.*`, `(.+)+`) with a negated character class such as `[^\"]*` or `[^/]+`. Keep the flags, every group and its number or name unchanged. Do not use possessive quantifiers or atomic groups: they need Python 3.11 and this project supports 3.10. Change nothing else."
     python:S1845: "Rename only the clashing method or instance attribute (not the constant), prefixing it with an underscore, and update every use in the same file. Never rename function or constructor parameters or anything callers outside this file can use; if the name is public API, make no change."
 
 limits:

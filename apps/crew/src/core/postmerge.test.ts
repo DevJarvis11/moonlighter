@@ -23,7 +23,7 @@ function createTestConfig(worktreeRoot: string, repoPath: string): Config {
     target: { repoPath, owner: "test", repo: "test", baseBranch: "main",
       sonarProjectKey: "test", sonarOrganization: "test", worktreeRoot,
       testCommand: ["true"] },
-    rules: { allow: ["python:S4790"], playbooks: { "python:S4790": "Add usedforsecurity=False." } },
+    rules: { allow: ["python:S4790"], approvalOnly: [], playbooks: { "python:S4790": "Add usedforsecurity=False." } },
     limits: { maxFilesPerPr: 3, maxLinesPerPr: 40, maxAttempts: 3, maxEffortMinutes: 30,
       forbiddenPaths: [".github/**"] },
     model: { id: "test-model", name: "Test Model", baseUrl: "https://example.com/api",
