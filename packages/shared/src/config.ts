@@ -33,6 +33,8 @@ const ModelSchema = z.object({
   id: z.string(),
   name: z.string(),
   baseUrl: z.url(),
+  inputPerMillionUsd: z.number().positive(),
+  outputPerMillionUsd: z.number().positive(),
 });
 
 // Tirion config (all required)

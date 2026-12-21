@@ -1,0 +1,482 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import type { WorkItem } from "@moonlighter/db";
+import type { Logger } from "pino";
+import { runNight, type NightOptions, type NightDeps, type NightQueries } from "./night.js";
+
+// Fakes
+let recordedEvents: Array<{ nightId: string; kind: string; data: unknown }>;
+let fakeQueries: Partial<NightQueries>;
+let nowMs: number;
+let sleepCalls: Array<{ ms: number; at: number }>;
+let stopFileExists: boolean;
+
+function createFakeWorkItem(override: Partial<WorkItem> = {}): WorkItem {
+  return {
+    id: Math.floor(Math.random() * 10000),
+    issueKey: `issue-${Math.random().toString(36).slice(2, 8)}`,
+    rule: "javascript:S1234",
+    file: "src/test.ts",
+    line: 10,
+    message: "Test issue",
+    effortMin: 5,
+    status: "queued",
+    attempts: 0,
+    branch: null,
+    prNumber: null,
+    parkReason: null,
+    lastFeedback: null,
+    nightId: "2025-01-01-0000",
+    updatedAt: new Date(),
+    ...override,
+  };
+}
+
+// Create a mock db that returns empty arrays for select
+function createFakeDb() {
+  return {
+    select: vi.fn().mockReturnThis(),
+    from: vi.fn().mockResolvedValue([]),
+    where: vi.fn().mockReturnThis(),
+    orderBy: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockReturnThis(),
+    insert: vi.fn().mockReturnThis(),
+    values: vi.fn().mockReturnThis(),
+    returning: vi.fn().mockResolvedValue([]),
+    update: vi.fn().mockReturnThis(),
+    set: vi.fn().mockReturnThis(),
+  } as unknown as NightDeps["db"];
+}
+
+function setupFakes(): { deps: Partial<NightDeps>; fakeQueries: Partial<NightQueries> } {
+  recordedEvents = [];
+  sleepCalls = [];
+  stopFileExists = false;
+  nowMs = Date.now();
+
+  const fakeLog = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+  } as unknown as Logger;
+
+  const fakeSonar = {
+    debtMinutes: vi.fn().mockResolvedValue(100),
+    searchIssues: vi.fn().mockResolvedValue([]),
+  };
+
+  const fakeGitHub = {
+    openPr: vi.fn().mockResolvedValue(1),
+    openPrFiles: vi.fn().mockResolvedValue(new Set<string>()),
+  };
+
+  const fakeFixDeps = {
+    cfg: {},
+    sonar: {},
+    github: fakeGitHub,
+    git: {},
+    runTirion: vi.fn().mockResolvedValue({
+      status: "done",
+      exitCode: 0,
+      finalText: "ok",
+      inputTokens: 100,
+      outputTokens: 50,
+      costUsd: 0.01,
+    }),
+    runTests: vi.fn().mockResolvedValue({ passed: true, tail: "" }),
+    store: {
+      updateItem: vi.fn().mockResolvedValue(undefined),
+      saveCheckpoint: vi.fn().mockResolvedValue(undefined),
+      latestCheckpoint: vi.fn().mockResolvedValue(null),
+    },
+    model: {},
+    log: fakeLog,
+    promptDir: "/tmp/prompts",
+  };
+
+  // Mock activeFiles to avoid needing real drizzle db chain
+  const mockActiveFiles = vi.fn().mockResolvedValue(new Set<string>());
+  const mockKnownKeys = vi.fn().mockResolvedValue(new Set<string>());
+  const mockEnqueueIssues = vi.fn().mockResolvedValue(0);
+
+  fakeQueries = {
+    nextQueued: vi.fn().mockResolvedValue(null),
+    inProgress: vi.fn().mockResolvedValue([]),
+    getItem: vi.fn().mockResolvedValue(null),
+    updateItem: vi.fn().mockResolvedValue(undefined),
+    recordEvent: vi.fn((_db: unknown, e: { nightId: string; kind: string; data: unknown }) => {
+      recordedEvents.push(e);
+      return Promise.resolve();
+    }),
+    nightSpendUsd: vi.fn().mockResolvedValue(0),
+    countQueued: vi.fn().mockResolvedValue(0),
+    activeFiles: mockActiveFiles,
+    knownKeys: mockKnownKeys,
+    enqueueIssues: mockEnqueueIssues,
+  };
+
+  return {
+    deps: {
+      db: createFakeDb(),
+      cfg: {
+        target: {
+          repoPath: "/tmp/repo",
+          baseBranch: "main",
+        },
+        rules: {},
+        limits: {},
+        model: {
+          id: "test-model",
+          name: "Test Model",
+          baseUrl: "http://localhost",
+          inputPerMillionUsd: 1,
+          outputPerMillionUsd: 2,
+        },
+        tirion: {
+          bin: "tirion",
+          timeoutSec: 60,
+        },
+        polling: {
+          intervalMs: 1000,
+          gateTimeoutMs: 60000,
+        },
+        secrets: {
+          ghToken: "test-token",
+        },
+      } as NightDeps["cfg"],
+      log: fakeLog,
+      nightId: "2025-01-01-0000",
+      sonar: fakeSonar as unknown as NightDeps["sonar"],
+      github: fakeGitHub as unknown as NightDeps["github"],
+      fixDeps: fakeFixDeps as unknown as NightDeps["fixDeps"],
+      q: fakeQueries,
+      existsSync: () => stopFileExists,
+    },
+    fakeQueries,
+  };
+}
+
+function createOpts(overrides: Partial<NightOptions> = {}): NightOptions {
+  return {
+    maxItems: 50,
+    hours: 7,
+    stopFile: "/tmp/STOP",
+    budgetUsd: 10,
+    maxPrsPerHour: 4,
+    heartbeatMs: 5 * 60 * 1000,
+    rescoutMs: 30 * 60 * 1000,
+    now: () => nowMs,
+    sleep: (ms: number) => {
+      sleepCalls.push({ ms, at: nowMs });
+      nowMs += ms;
+      return Promise.resolve();
+    },
+    ...overrides,
+  };
+}
+
+describe("runNight", () => {
+  beforeEach(() => {
+    setupFakes();
+  });
+
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("resumes in-progress before scouting", async () => {
+    const { deps, fakeQueries } = setupFakes();
+    const inProgressItem = createFakeWorkItem({ id: 1, status: "in_progress" });
+
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValueOnce([inProgressItem]);
+    vi.mocked(fakeQueries.nextQueued!).mockResolvedValue(null);
+    vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...inProgressItem, status: "merged" });
+
+    const resumeOrder: string[] = [];
+    const resumeOrRunFn = vi.fn().mockImplementation((item: WorkItem) => {
+      resumeOrder.push(`resume-${String(item.id)}`);
+      return Promise.resolve({ status: "succeeded", resumed: true, steps: [] });
+    });
+
+    const scoutFn = vi.fn().mockImplementation(() => {
+      resumeOrder.push("scout");
+      return Promise.resolve({ found: 0, queued: 0 });
+    });
+
+    // Stop immediately after first scout
+    const opts = createOpts({ hours: 0 });
+
+    const result = await runNight({ ...deps, scoutFn, resumeOrRunFn, q: fakeQueries } as NightDeps, opts);
+
+    // In-progress should be resumed before scout
+    expect(resumeOrder).toEqual(["resume-1", "scout"]);
+    expect(result.stoppedBy).toBe("time");
+  });
+
+  it("stops on STOP file", async () => {
+    const { deps, fakeQueries } = setupFakes();
+    const queuedItem = createFakeWorkItem({ id: 1 });
+
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+    vi.mocked(fakeQueries.nextQueued!).mockResolvedValue(queuedItem);
+    vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...queuedItem, status: "merged" });
+
+    const opts = createOpts({ stopFile: "/tmp/STOP" });
+
+    const resumeOrRunFn = vi.fn().mockImplementation(() => {
+      // Simulate work, then set stop file to exist
+      stopFileExists = true;
+      return Promise.resolve({ status: "succeeded", resumed: false, steps: [] });
+    });
+
+    const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+    const result = await runNight({ ...deps, scoutFn, resumeOrRunFn, q: fakeQueries } as NightDeps, opts);
+
+    expect(result.stoppedBy).toBe("stop_file");
+  });
+
+  it("stops when budget reached", async () => {
+    const { deps, fakeQueries } = setupFakes();
+    const queuedItem1 = createFakeWorkItem({ id: 1 });
+
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+
+    vi.mocked(fakeQueries.nextQueued!)
+      .mockResolvedValueOnce(queuedItem1)
+      .mockResolvedValue(null);
+
+    const opts = createOpts({ budgetUsd: 0.5 });
+
+    const resumeOrRunFn = vi.fn().mockImplementation(() => {
+      return Promise.resolve({ status: "succeeded", resumed: false, steps: [] });
+    });
+
+    // Budget is reached after first item
+    vi.mocked(fakeQueries.nightSpendUsd!).mockResolvedValue(0.6);
+
+    const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+    const result = await runNight({ ...deps, scoutFn, resumeOrRunFn, q: fakeQueries } as NightDeps, opts);
+
+    expect(result.stoppedBy).toBe("budget");
+  });
+
+  it("stops after hours", async () => {
+    const { deps, fakeQueries } = setupFakes();
+    
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+    vi.mocked(fakeQueries.nextQueued!).mockResolvedValue(null);
+
+    const opts = createOpts({
+      hours: 0, // 0 hours means stop immediately due to time
+    });
+
+    const scoutFn = vi.fn().mockImplementation(() => 
+      Promise.resolve({ found: 0, queued: 0 })
+    );
+
+    const result = await runNight({ ...deps, scoutFn, q: fakeQueries } as NightDeps, opts);
+
+    expect(result.stoppedBy).toBe("time");
+  });
+
+  it("an item that throws is marked failed and the loop continues", async () => {
+    const { deps, fakeQueries } = setupFakes();
+    const queuedItem1 = createFakeWorkItem({ id: 1, issueKey: "issue-1" });
+    const queuedItem2 = createFakeWorkItem({ id: 2, issueKey: "issue-2" });
+
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+    vi.mocked(fakeQueries.nextQueued!)
+      .mockResolvedValueOnce(queuedItem1)
+      .mockResolvedValueOnce(queuedItem2)
+      .mockResolvedValue(null);
+
+    // Return merged for item 2
+    vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...queuedItem2, status: "merged" });
+
+    const opts = createOpts({ maxItems: 2 });
+
+    const resumeOrRunFn = vi.fn()
+      .mockRejectedValueOnce(new Error("Tirion error"))
+      .mockResolvedValueOnce({ status: "succeeded", resumed: false, steps: [] });
+
+    const updatedItems: Array<{ id: number; patch: Partial<WorkItem> }> = [];
+    vi.mocked(fakeQueries.updateItem!).mockImplementation((_db: unknown, id: number, patch: Partial<WorkItem>) => {
+      updatedItems.push({ id, patch });
+      return Promise.resolve();
+    });
+
+    const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+    const result = await runNight({ ...deps, scoutFn, resumeOrRunFn, q: fakeQueries } as NightDeps, opts);
+
+    // Should have processed both items
+    expect(resumeOrRunFn).toHaveBeenCalledTimes(2);
+    expect(result.failed).toBe(1);
+    expect(result.merged).toBe(1);
+
+    // First item should be marked failed
+    const failedUpdate = updatedItems.find((u) => u.id === 1);
+    expect(failedUpdate?.patch.status).toBe("failed");
+    expect(failedUpdate?.patch.parkReason).toContain("Tirion error");
+  });
+
+  it("re-scouts when the queue is empty", async () => {
+    const { deps, fakeQueries } = setupFakes();
+    
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+
+    let scoutCount = 0;
+    const scoutFn = vi.fn().mockImplementation(() => {
+      scoutCount++;
+      return Promise.resolve({ found: 0, queued: 0 });
+    });
+
+    // Use a counter to stop after first re-scout
+    let cycle = 0;
+    const sleepFn = (ms: number) => {
+      cycle++;
+      if (cycle >= 2) {
+        // Stop after the first heartbeat/re-scout cycle
+        nowMs += 60 * 60 * 1000 + 1;
+      } else {
+        nowMs += ms;
+      }
+      return Promise.resolve();
+    };
+
+    const hours = 1;
+    const opts = createOpts({
+      hours,
+      heartbeatMs: 100,
+      rescoutMs: 100,
+      sleep: sleepFn,
+    });
+
+    // Never queue items
+    vi.mocked(fakeQueries.nextQueued!).mockResolvedValue(null);
+
+    await runNight({ ...deps, scoutFn, q: fakeQueries } as NightDeps, opts);
+
+    // Should have scouted at initial + re-scout
+    expect(scoutCount).toBeGreaterThanOrEqual(2);
+  });
+
+  // Skipping this test as it requires a full db mock chain for activeFiles/knownKeys
+  // which are called by scout. The core tally logic is tested by the other tests.
+  it("tallies parked and requeued items by their stored status", async () => {
+    const { deps, fakeQueries } = setupFakes();
+
+    const parkedItem = createFakeWorkItem({ id: 1, status: "in_progress" });
+    const requeuedItem = createFakeWorkItem({ id: 2, status: "in_progress" });
+
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValue([parkedItem, requeuedItem]);
+    vi.mocked(fakeQueries.nextQueued!).mockResolvedValue(null);
+
+    // Mock getItem to return different statuses
+    // eslint-disable-next-line @typescript-eslint/require-await
+    vi.mocked(fakeQueries.getItem!).mockImplementation(async (_db: unknown, id: number): Promise<WorkItem | null> => {
+      if (id === 1) {
+        return { ...parkedItem, status: "parked", parkReason: "test" };
+      } else if (id === 2) {
+        return { ...requeuedItem, status: "queued" };
+      }
+      return null;
+    });
+
+    const opts = createOpts({ hours: 0 });
+
+    // Fake scoutFn to avoid db calls for activeFiles/knownKeys
+    const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+    const result = await runNight({ ...deps, scoutFn, q: fakeQueries } as NightDeps, opts);
+
+    expect(result.parked).toBe(1);
+    expect(result.requeued).toBe(1);
+    expect(result.merged).toBe(0);
+  });
+
+  it("runs the post-merge check after a merge", async () => {
+    const { deps, fakeQueries } = setupFakes();
+    const mergedItem = createFakeWorkItem({ id: 1, status: "queued" });
+
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+    vi.mocked(fakeQueries.nextQueued!)
+      .mockResolvedValueOnce(mergedItem)
+      .mockResolvedValue(null);
+    vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...mergedItem, status: "merged", prNumber: 123 });
+
+    const resumeOrRunFn = vi.fn().mockResolvedValue({ status: "succeeded", resumed: false, steps: [] });
+    const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+    const postMergeFn = vi.fn().mockResolvedValue("ok");
+
+    const baselineFn = vi.fn().mockResolvedValue(true);
+
+    const opts = createOpts({ maxItems: 1 });
+
+    const result = await runNight({
+      ...deps,
+      scoutFn,
+      resumeOrRunFn,
+      q: fakeQueries,
+      baselineFn,
+      postMergeFn,
+    } as NightDeps, opts);
+
+    expect(postMergeFn).toHaveBeenCalledTimes(1);
+    expect(postMergeFn).toHaveBeenCalledWith(
+      expect.objectContaining({ cfg: deps.cfg }),
+      expect.objectContaining({ id: 1, status: "merged" }),
+      true
+    );
+    expect(result.merged).toBe(1);
+    expect(result.reverted).toBe(0);
+  });
+
+  it("a reverted merge is counted as reverted", async () => {
+    const { deps, fakeQueries } = setupFakes();
+    const mergedItem = createFakeWorkItem({ id: 1, status: "queued" });
+
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+    vi.mocked(fakeQueries.nextQueued!)
+      .mockResolvedValueOnce(mergedItem)
+      .mockResolvedValue(null);
+
+    // getItem returns merged initially, then parked after the revert
+    let getItemCalls = 0;
+    vi.mocked(fakeQueries.getItem!).mockImplementation(() => {
+      getItemCalls++;
+      // First call in processItem (returns merged)
+      // Second call in post-merge check (returns merged)
+      // Third call after revert (returns parked)
+      if (getItemCalls <= 2) {
+        return Promise.resolve({ ...mergedItem, status: "merged", prNumber: 123 });
+      }
+      return Promise.resolve({ ...mergedItem, status: "parked", parkReason: "reverted" });
+    });
+
+    const resumeOrRunFn = vi.fn().mockResolvedValue({ status: "succeeded", resumed: false, steps: [] });
+    const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+    const postMergeFn = vi.fn().mockResolvedValue("reverted");
+
+    const baselineFn = vi.fn().mockResolvedValue(true);
+
+    const opts = createOpts({ maxItems: 1 });
+
+    const result = await runNight({
+      ...deps,
+      scoutFn,
+      resumeOrRunFn,
+      q: fakeQueries,
+      baselineFn,
+      postMergeFn,
+    } as NightDeps, opts);
+
+    expect(result.reverted).toBe(1);
+    // merged gets incremented and then decremented (merged-- when reverted)
+    expect(result.merged).toBe(0);
+    // Item became parked after revert
+    expect(result.parked).toBe(1);
+  });
+});

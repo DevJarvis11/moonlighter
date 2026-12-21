@@ -37,6 +37,8 @@ function makeConfig(overrides: Partial<Config> = {}): Config {
       id: "glm5",
       name: "zai.glm-5",
       baseUrl: "https://example.com",
+      inputPerMillionUsd: 1.2,
+      outputPerMillionUsd: 3.84,
     },
     tirion: {
       bin: "tirion",

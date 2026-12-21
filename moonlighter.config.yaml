@@ -44,6 +44,8 @@ model:
   id: "glm5"
   name: "zai.glm-5"
   baseUrl: "https://bedrock-mantle.ap-south-1.api.aws/v1"
+  inputPerMillionUsd: 1.2
+  outputPerMillionUsd: 3.84
 
 tirion:
   bin: "tirion"

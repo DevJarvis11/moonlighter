@@ -1,0 +1,252 @@
+#!/usr/bin/env node
+import process from "node:process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { loadConfig } from "@moonlighter/shared";
+import { createDb, migrate, startNight, latestRunningNight, recordEvent } from "@moonlighter/db";
+import { createLogger } from "./core/logger.js";
+import { createSonar } from "./integrations/sonar.js";
+import { createGitHub } from "./integrations/github.js";
+import { runTests } from "./core/guards.js";
+import { createDbStore } from "./workflows/tools.js";
+import { createModelProvider } from "./integrations/model.js";
+import { runTirion } from "./integrations/tirion.js";
+import { selectCandidates } from "./agents/scout.js";
+import { runNight } from "./night.js";
+
+function printUsage(): never {
+  console.log(`Usage: crew <command> [options]
+
+Commands:
+  run [--max-items N] [--hours H] [--budget USD]   Run the night loop
+  resume                                            Resume (run with max-items 0)
+
+Run options:
+  --max-items N  Max items to process (default: 50)
+  --hours H      Max hours to run (default: 7)
+  --budget USD   Budget in USD (default: 10)`);
+  process.exit(1);
+}
+
+function parseArgs(args: string[]): { command: string; opts: Record<string, string | boolean> } {
+  const command = args[0];
+  const opts: Record<string, string | boolean> = {};
+
+  for (let i = 1; i < args.length; i++) {
+    const arg = args[i];
+    if (arg.startsWith("--")) {
+      const key = arg.slice(2);
+      const next = args[i + 1];
+      if (next && !next.startsWith("--")) {
+        opts[key] = next;
+      } else {
+        opts[key] = true;
+      }
+    }
+  }
+
+  return { command, opts };
+}
+
+async function findRepoRoot(): Promise<string> {
+  const fs = await import("node:fs/promises");
+  const path = await import("node:path");
+
+  let repoRoot = process.cwd();
+  while (repoRoot !== "/") {
+    try {
+      await fs.access(path.join(repoRoot, "moonlighter.config.yaml"));
+      break;
+    } catch {
+      repoRoot = path.dirname(repoRoot);
+    }
+  }
+  return repoRoot;
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  if (args.length === 0) {
+    printUsage();
+  }
+
+  // Load env file if exists
+  const envFile = process.env["MOONLIGHTER_ENV"] ?? ".env";
+  if (existsSync(envFile)) {
+    process.loadEnvFile(join(process.cwd(), envFile));
+  }
+
+  const { command, opts } = parseArgs(args);
+
+  // Find repo root
+  const repoRoot = await findRepoRoot();
+
+  // Load config
+  const fs = await import("node:fs/promises");
+  const yamlText = await fs.readFile(join(repoRoot, "moonlighter.config.yaml"), "utf-8");
+  const cfg = loadConfig(process.env, yamlText);
+
+  // Create db connection
+  const { db, pool } = createDb(cfg.secrets.databaseUrl);
+
+  if (command === "scout") {
+    if (!opts["dry-run"]) {
+      console.log("Error: scout requires --dry-run");
+      process.exit(1);
+    }
+
+    const sonar = createSonar(cfg);
+    const github = createGitHub(cfg);
+
+    const issues = await sonar.searchIssues();
+    const openPrFiles = await github.openPrFiles();
+    const known = new Set<string>(); // No db for dry-run
+
+    const candidates = selectCandidates(issues, {
+      allow: cfg.rules.allow,
+      forbidden: cfg.limits.forbiddenPaths,
+      maxEffortMinutes: cfg.limits.maxEffortMinutes,
+      openPrFiles,
+      known,
+    });
+
+    // Print as table
+    console.log("\nSelected candidates:\n");
+    if (candidates.length === 0) {
+      console.log("No candidates found.");
+    } else {
+      console.log("Rule".padEnd(40) + "File".padEnd(50) + "Effort(min)");
+      console.log("-".repeat(100));
+      for (const c of candidates) {
+        console.log(c.rule.padEnd(40) + c.file.padEnd(50) + String(c.effortMin));
+      }
+    }
+
+    await pool.end();
+    process.exit(0);
+  }
+
+  // Run or resume
+  if (command !== "run" && command !== "resume") {
+    console.log(`Unknown command: ${command}`);
+    printUsage();
+  }
+
+  // Migrate database
+  await migrate(db);
+
+  // Check for a running night that needs to be continued
+  let nightId: string;
+  const existingNightId = await latestRunningNight(db);
+  
+  if (existingNightId) {
+    nightId = existingNightId;
+    console.log(`Continuing night ${nightId}`);
+  } else {
+    // Start a new night
+    nightId = await startNight(db);
+  }
+
+  // Create logger
+  const log = createLogger({ nightId, runsDir: "runs" });
+
+  // Handle signals - record interruption and leave night running
+  let signalInterrupted = false;
+  const handleSignal = (): void => {
+    if (signalInterrupted) return;
+    signalInterrupted = true;
+    console.log("shutdown");
+    
+    // Record interruption event (sync, not async)
+    recordEvent(db, {
+      nightId,
+      kind: "night.interrupted",
+      data: { signal: "SIGINT" },
+    }).catch(() => {});
+    
+    pool.end().catch(() => {});
+    process.exit(130);
+  };
+
+  process.on("SIGINT", handleSignal);
+  process.on("SIGTERM", handleSignal);
+
+  // Build deps
+  const sonar = createSonar(cfg);
+  const github = createGitHub(cfg);
+  const store = createDbStore(db);
+  const model = createModelProvider(cfg);
+
+  // Import git functions
+  const git = await import("./integrations/git.js");
+
+  const fixDeps = {
+    cfg,
+    sonar,
+    github,
+    git: {
+      ensureWorktree: git.ensureWorktree,
+      headSha: git.headSha,
+      commitAll: git.commitAll,
+      pushBranch: git.pushBranch,
+      headMessage: git.headMessage,
+      diffAgainstBase: git.diffAgainstBase,
+    },
+    runTirion,
+    runTests,
+    store,
+    model,
+    log,
+    promptDir: join("runs", "prompts"),
+  };
+
+  // Determine options
+  const isResume = command === "resume";
+  
+  const maxItemsStr = opts["max-items"];
+  const hoursStr = opts["hours"];
+  const budgetStr = opts["budget"];
+  
+  const maxItems = isResume ? 0 : (typeof maxItemsStr === "string" ? parseInt(maxItemsStr, 10) : 50);
+  const hours = typeof hoursStr === "string" ? parseFloat(hoursStr) : 7;
+  const budget = typeof budgetStr === "string" ? parseFloat(budgetStr) : 10;
+
+  const nightOpts = {
+    maxItems,
+    hours,
+    stopFile: join(repoRoot, "STOP"),
+    budgetUsd: budget,
+    maxPrsPerHour: 4,
+    heartbeatMs: 5 * 60 * 1000,
+    rescoutMs: 30 * 60 * 1000,
+  };
+
+  try {
+    const result = await runNight(
+      {
+        db: db,
+        cfg,
+        log,
+        nightId,
+        sonar,
+        github,
+        fixDeps,
+      },
+      nightOpts
+    );
+
+    console.log(JSON.stringify(result, null, 2));
+    await pool.end();
+    process.exit(0);
+  } catch (err: unknown) {
+    log.error({ err }, "Night failed");
+    console.error(err);
+    await pool.end();
+    process.exit(1);
+  }
+}
+
+main().catch((err: unknown) => {
+  console.error(err);
+  process.exit(1);
+});

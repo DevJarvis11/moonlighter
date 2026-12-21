@@ -10,6 +10,8 @@ import {
   startNight,
   knownKeys,
   activeFiles,
+  nightSpendUsd,
+  recordEvent,
 } from "./queries.js";
 import type { SonarIssue } from "@moonlighter/shared";
 import { eq } from "drizzle-orm";
@@ -197,6 +199,21 @@ describe("db queries", () => {
 
       const updated = await db.select().from(workItems).where(eq(workItems.id, item.id));
       expect(updated[0].updatedAt.getTime()).toBeGreaterThan(originalUpdatedAt.getTime());
+    });
+  });
+
+  describe("nightSpendUsd", () => {
+    it("sums only tirion.finished and omega.spend costs", async () => {
+      const nightId = await startNight(db);
+      
+      // Record events with different kinds and costs
+      await recordEvent(db, { nightId, kind: "tirion.finished", data: { costUsd: 0.5 } });
+      await recordEvent(db, { nightId, kind: "omega.spend", data: { costUsd: 0.25 } });
+      await recordEvent(db, { nightId, kind: "heartbeat", data: { costUsd: 9 } });
+      await recordEvent(db, { nightId, kind: "night.finished", data: { costUsd: 9 } });
+      
+      const total = await nightSpendUsd(db, nightId);
+      expect(total).toBe(0.75);
     });
   });
 

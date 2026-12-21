@@ -1,0 +1,620 @@
+import { existsSync as nodeExistsSync } from "node:fs";
+import { promisify } from "node:util";
+import { execFile as execFileCb } from "node:child_process";
+import type { Db, WorkItem } from "@moonlighter/db";
+import type { Config } from "@moonlighter/shared";
+import type { Logger } from "pino";
+import type { SonarClient } from "./integrations/sonar.js";
+import type { GitHubClient } from "./integrations/github.js";
+import type { FixDeps } from "./workflows/tools.js";
+import { scout } from "./agents/scout.js";
+import { resumeOrRun } from "./workflows/runner.js";
+import { createNightBudget, OmegaSpendBudgetExceededError } from "./core/budget.js";
+import { baselineGreen, postMergeCheck, type PostMergeDeps } from "./core/postmerge.js";
+import { pushBranch, headSha } from "./integrations/git.js";
+
+const execFile = promisify(execFileCb);
+
+/**
+ * Query functions used by runNight.
+ * Can be overridden for testing.
+ */
+export interface NightQueries {
+  nextQueued(db: Db): Promise<WorkItem | null>;
+  inProgress(db: Db): Promise<WorkItem[]>;
+  getItem(db: Db, id: number): Promise<WorkItem | null>;
+  updateItem(db: Db, id: number, patch: Partial<WorkItem>): Promise<void>;
+  recordEvent(db: Db, e: { nightId: string; workItemId?: number | null; kind: string; data: unknown }): Promise<void>;
+    nightSpendUsd(db: Db, nightId: string): Promise<number>;
+  countQueued(db: Db): Promise<number>;
+  activeFiles(db: Db): Promise<Set<string>>;
+  knownKeys(db: Db): Promise<Set<string>>;
+  enqueueIssues(db: Db, nightId: string, issues: import("@moonlighter/shared").SonarIssue[]): Promise<number>;
+}
+
+/**
+ * Options for the night loop.
+ */
+export interface NightOptions {
+  maxItems: number;
+  hours: number;
+  stopFile: string;
+  budgetUsd: number;
+  maxPrsPerHour: number;
+  heartbeatMs: number;
+  rescoutMs: number;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/**
+ * Dependencies for runNight.
+ */
+export interface NightDeps {
+  db: Db;
+  cfg: Config;
+  log: Logger;
+  nightId: string;
+  sonar: SonarClient;
+  github: GitHubClient;
+  fixDeps: FixDeps;
+  q?: Partial<NightQueries>;
+  scoutFn?: typeof scout;
+  resumeOrRunFn?: typeof resumeOrRun;
+  existsSync?: (path: string) => boolean;
+  baselineFn?: typeof baselineGreen;
+  postMergeFn?: typeof postMergeCheck;
+}
+
+/**
+ * Summary of a night run.
+ */
+export interface NightSummary {
+  nightId: string;
+  merged: number;
+  parked: number;
+  failed: number;
+  requeued: number;
+  reverted: number;
+  costUsd: number;
+  debtBefore: number;
+  debtAfter: number;
+  stoppedBy: "done" | "stop_file" | "budget" | "time" | "max_items";
+}
+
+/**
+ * Track PR_opened events by timestamp.
+ */
+interface PrOpenedEvent {
+  timestamp: number;
+  prNumber: number;
+}
+
+/**
+ * Create a PR opened tracker for rate limiting.
+ */
+function createPrOpenedTracker() {
+  const events: PrOpenedEvent[] = [];
+
+  return {
+    events,
+    add(prNumber: number, ts: number) {
+      events.push({ timestamp: ts, prNumber });
+    },
+    countInLastHour(now: number): number {
+      const hourAgo = now - 60 * 60 * 1000;
+      return events.filter((e) => e.timestamp > hourAgo).length;
+    },
+    oldestInLastHour(now: number): number | null {
+      const hourAgo = now - 60 * 60 * 1000;
+      const inWindow = events.filter((e) => e.timestamp > hourAgo);
+      if (inWindow.length === 0) return null;
+      return Math.min(...inWindow.map((e) => e.timestamp));
+    },
+  };
+}
+
+/**
+ * Process a single work item.
+ */
+async function processItem(
+  item: WorkItem,
+  deps: {
+    db: Db;
+    cfg: Config;
+    log: Logger;
+    fixDeps: FixDeps;
+    queries: NightQueries;
+    recordEvent: (kind: string, data: unknown, workItemId?: number | null) => Promise<void>;
+    budgetUsd: number;
+    nightId: string;
+  },
+  model: unknown,
+  resumeOrRunFn: typeof resumeOrRun
+): Promise<{ status: "merged" | "parked" | "requeued" | "failed" }> {
+  const { db, cfg, log, fixDeps, queries, recordEvent, budgetUsd, nightId } = deps;
+
+  // Check budget before running
+  const total = await queries.nightSpendUsd(db, nightId);
+  if (total >= budgetUsd) {
+    throw new Error("budget exceeded");
+  }
+
+  // Create budget wrapper
+  const budget = createNightBudget({
+    nightId,
+    budgetUsd,
+    cfg,
+    spentUsd: total,
+    baseModel: model as import("@future-agi/omega-core").ModelProvider,
+  });
+
+  // Wrap fixDeps with budget model
+  const budgetedFixDeps: FixDeps = {
+    ...fixDeps,
+    model: budget.model,
+  };
+
+  try {
+    const result = await resumeOrRunFn(item, budgetedFixDeps);
+
+    // Read item back and tally by stored status
+    const updatedItem = await queries.getItem(db, item.id);
+    if (!updatedItem) {
+      return { status: "failed" };
+    }
+
+    if (updatedItem.status === "merged") {
+      // Run git fetch
+      try {
+        await execFile("git", ["fetch", "origin", cfg.target.baseBranch], {
+          cwd: cfg.target.repoPath,
+        });
+      } catch (err) {
+        log.error({ err }, "Failed to fetch base branch");
+      }
+      await recordEvent("item.merged", { issueKey: item.issueKey, prNumber: updatedItem.prNumber }, item.id);
+      return { status: "merged" };
+    } else if (updatedItem.status === "parked") {
+      return { status: "parked" };
+    } else if (updatedItem.status === "queued") {
+      return { status: "requeued" };
+    } else if (updatedItem.status === "failed" || result.status === "in_progress") {
+      // If still in_progress or workflow didn't succeed, mark as failed
+      if (result.status !== "succeeded") {
+        await queries.updateItem(db, item.id, {
+          status: "failed",
+          parkReason: `workflow ${result.status}`,
+        });
+      }
+      return { status: "failed" };
+    }
+
+    return { status: "failed" };
+  } catch (err) {
+    // Check if budget exceeded
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    if (errorMsg.includes("SpendBudget") || err instanceof OmegaSpendBudgetExceededError) {
+      throw new Error("budget exceeded");
+    }
+
+    const message = err instanceof Error ? err.message : String(err);
+    await queries.updateItem(db, item.id, {
+      status: "failed",
+      parkReason: message.slice(0, 300),
+    });
+    return { status: "failed" };
+  }
+}
+
+/**
+ * Run the night loop.
+ */
+export async function runNight(deps: NightDeps, opts: NightOptions): Promise<NightSummary> {
+  const { db, cfg, log, nightId, sonar, github, fixDeps, q } = deps;
+
+  const now = opts.now ?? (() => Date.now());
+  const sleep = opts.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const hoursMs = opts.hours * 60 * 60 * 1000;
+  const existsSync = deps.existsSync ?? nodeExistsSync;
+
+  // Import queries
+  const dbQueries = await import("@moonlighter/db").then((mod) => ({
+    nextQueued: mod.nextQueued,
+    inProgress: mod.inProgress,
+    getItem: mod.getItem,
+    updateItem: mod.updateItem,
+    recordEvent: mod.recordEvent,
+    nightSpendUsd: mod.nightSpendUsd,
+    countQueued: mod.countQueued,
+    activeFiles: mod.activeFiles,
+    knownKeys: mod.knownKeys,
+    enqueueIssues: mod.enqueueIssues,
+  }));
+
+  const queries: NightQueries = {
+    ...dbQueries,
+    ...q,
+  };
+
+  const scoutFn = deps.scoutFn ?? scout;
+  const resumeOrRunFn = deps.resumeOrRunFn ?? resumeOrRun;
+
+  // Track PR openings for rate limiting
+  const prOpenedTracker = createPrOpenedTracker();
+
+  // Track metrics
+  let merged = 0;
+  let parked = 0;
+  let failed = 0;
+  let requeued = 0;
+  let reverted = 0;
+  let processedCount = 0;
+
+  // Helper to record events
+  const recordEvent = async (kind: string, data: unknown, workItemId?: number | null) => {
+    await queries.recordEvent(db, { nightId, workItemId, kind, data });
+  };
+
+  // Wrap github.openPr to intercept PR opening
+  const originalOpenPr = github.openPr.bind(github);
+  const wrappedGitHub: GitHubClient = {
+    ...github,
+    async openPr(opts: { branch: string; title: string; body: string }): Promise<number> {
+      const prNumber = await originalOpenPr(opts);
+      await recordEvent("pr.opened", { prNumber, branch: opts.branch, title: opts.title });
+      prOpenedTracker.add(prNumber, now());
+      return prNumber;
+    },
+  };
+
+  // 1. Record night.started
+  await recordEvent("night.started", {});
+
+  // Get debt before
+  let debtBefore = -1;
+  try {
+    debtBefore = await sonar.debtMinutes();
+  } catch (err) {
+    log.error({ err }, "Failed to get initial debt minutes");
+  }
+
+  const startTime = now();
+
+  // Helper to check stop conditions (checked BEFORE each item)
+  const checkStopCondition = async (): Promise<NightSummary["stoppedBy"] | null> => {
+    // STOP file
+    if (existsSync(opts.stopFile)) {
+      return "stop_file";
+    }
+
+    // Budget
+    const spend = await queries.nightSpendUsd(db, nightId);
+    if (spend >= opts.budgetUsd) {
+      return "budget";
+    }
+
+    // Time
+    const elapsedMs = now() - startTime;
+    if (elapsedMs >= hoursMs) {
+      return "time";
+    }
+
+    // Max items
+    if (processedCount >= opts.maxItems) {
+      return "max_items";
+    }
+
+    return null;
+  };
+
+  // Finish night and return summary
+  const finishNight = async (stoppedBy: NightSummary["stoppedBy"]): Promise<NightSummary> => {
+    let debtAfter = -1;
+    try {
+      debtAfter = await sonar.debtMinutes();
+    } catch (err) {
+      log.error({ err }, "Failed to get final debt minutes");
+    }
+
+    const costUsd = await queries.nightSpendUsd(db, nightId);
+
+    const summary: NightSummary = {
+      nightId,
+      merged,
+      parked,
+      failed,
+      requeued,
+      reverted,
+      costUsd,
+      debtBefore,
+      debtAfter,
+      stoppedBy,
+    };
+
+    await recordEvent("night.finished", summary);
+
+    // Update nights row
+    const { finishNight: dbFinishNight } = await import("@moonlighter/db");
+    const status = stoppedBy === "done" || stoppedBy === "time" || stoppedBy === "max_items" ? "finished" : "stopped";
+    await dbFinishNight(db, nightId, status);
+
+    return summary;
+  };
+
+  // 2. Resume in-progress items BEFORE scouting
+  const inProgressItems = await queries.inProgress(db);
+  for (const item of inProgressItems) {
+    // Wrap runTirion to record costs
+    const originalRunTirion = fixDeps.runTirion.bind(fixDeps);
+    const wrappedFixDeps: FixDeps = {
+      ...fixDeps,
+      github: wrappedGitHub,
+      runTirion: async (runOpts) => {
+        const result = await originalRunTirion(runOpts);
+        await recordEvent("tirion.finished", {
+          issueKey: item.issueKey,
+          status: result.status,
+          costUsd: result.costUsd,
+          inputTokens: result.inputTokens,
+          outputTokens: result.outputTokens,
+        }, item.id);
+        return result;
+      },
+    };
+
+    try {
+      const result = await processItem(
+        item,
+        {
+          db,
+          cfg,
+          log,
+          fixDeps: wrappedFixDeps,
+          queries,
+          recordEvent,
+          budgetUsd: opts.budgetUsd,
+          nightId,
+        },
+        fixDeps.model,
+        resumeOrRunFn
+      );
+
+      // Tally result
+      switch (result.status) {
+        case "merged":
+          merged++;
+          break;
+        case "parked":
+          parked++;
+          break;
+        case "requeued":
+          requeued++;
+          break;
+        case "failed":
+          failed++;
+          break;
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message === "budget exceeded") {
+        return await finishNight("budget");
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      await queries.updateItem(db, item.id, {
+        status: "failed",
+        parkReason: message.slice(0, 300),
+      });
+      failed++;
+      log.error({ err, issueKey: item.issueKey }, "Failed to resume in-progress item");
+    }
+  }
+
+  // Run baseline check after resuming in-progress items, before first scout
+  const baselineFn = deps.baselineFn ?? baselineGreen;
+  const postMergeFn = deps.postMergeFn ?? postMergeCheck;
+  const postMergeDeps: PostMergeDeps = {
+    cfg,
+    github,
+    sonar,
+    git: { pushBranch, headSha },
+    log,
+    ghToken: cfg.secrets.ghToken,
+    recordEvent,
+  };
+  const baselineOk = await baselineFn(postMergeDeps);
+
+  // Scout once, then loop
+  await scoutFn({ sonar, github, db, cfg, nightId, log });
+  let lastScoutTime = now();
+  let lastHeartbeatTime = now();
+
+  // Process items from the queue
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- infinite loop requires while(true)
+  while (true) {
+    // Check stop conditions before each item
+    const stopCondition = await checkStopCondition();
+    if (stopCondition) {
+      return await finishNight(stopCondition);
+    }
+
+    // Take next queued item
+    const item = await queries.nextQueued(db);
+
+    if (!item) {
+      // Heartbeat while idle
+      const elapsedMs = now() - lastHeartbeatTime;
+      if (elapsedMs >= opts.heartbeatMs) {
+        const spend = await queries.nightSpendUsd(db, nightId);
+        const totalElapsedMs = now() - startTime;
+        const queuedCount = await queries.countQueued(db);
+        const heartbeatData = {
+          queued: queuedCount,
+          merged,
+          parked,
+          costUsd: spend,
+          elapsedMin: Math.floor(totalElapsedMs / 60000),
+        };
+        log.info(heartbeatData, "heartbeat");
+        await recordEvent("heartbeat", heartbeatData);
+        lastHeartbeatTime = now();
+      }
+
+      // Re-scout when queue is empty
+      if (now() - lastScoutTime >= opts.rescoutMs) {
+        await scoutFn({ sonar, github, db, cfg, nightId, log });
+        lastScoutTime = now();
+      }
+
+      // Wait before next poll
+      await sleep(opts.heartbeatMs);
+      continue;
+    }
+
+    // Heartbeat check even when processing items
+    if (now() - lastHeartbeatTime >= opts.heartbeatMs) {
+      const spend = await queries.nightSpendUsd(db, nightId);
+      const totalElapsedMs = now() - startTime;
+      const queuedCount = await queries.countQueued(db);
+      const heartbeatData = {
+        queued: queuedCount,
+        merged,
+        parked,
+        costUsd: spend,
+        elapsedMin: Math.floor(totalElapsedMs / 60000),
+      };
+      log.info(heartbeatData, "heartbeat");
+      await recordEvent("heartbeat", heartbeatData);
+      lastHeartbeatTime = now();
+    }
+
+    // PR rate limit check before running
+    const prsInLastHour = prOpenedTracker.countInLastHour(now());
+    if (prsInLastHour >= opts.maxPrsPerHour) {
+      const oldestTs = prOpenedTracker.oldestInLastHour(now());
+      if (oldestTs !== null) {
+        const waitMs = oldestTs + 60 * 60 * 1000 - now();
+        if (waitMs > 0) {
+          // Never sleep longer than heartbeatMs at a time
+          // Check stop conditions and emit heartbeats while waiting
+          let remaining = waitMs;
+          while (remaining > 0) {
+            const sleepMs = Math.min(remaining, opts.heartbeatMs);
+            await sleep(sleepMs);
+            remaining -= sleepMs;
+
+            // Check stop conditions during rate limit wait
+            const stopCondition = await checkStopCondition();
+            if (stopCondition) {
+              return await finishNight(stopCondition);
+            }
+
+            // Emit heartbeat if needed
+            if (now() - lastHeartbeatTime >= opts.heartbeatMs) {
+              const spend = await queries.nightSpendUsd(db, nightId);
+              const totalElapsedMs = now() - startTime;
+              const queuedCount = await queries.countQueued(db);
+              const heartbeatData = {
+                queued: queuedCount,
+                merged,
+                parked,
+                costUsd: spend,
+                elapsedMin: Math.floor(totalElapsedMs / 60000),
+              };
+              log.info(heartbeatData, "heartbeat");
+              await recordEvent("heartbeat", heartbeatData);
+              lastHeartbeatTime = now();
+            }
+          }
+        }
+      }
+    }
+
+    // Wrap runTirion to record costs for this item
+    const originalRunTirion = fixDeps.runTirion.bind(fixDeps);
+    const wrappedFixDeps: FixDeps = {
+      ...fixDeps,
+      github: wrappedGitHub,
+      runTirion: async (runOpts) => {
+        const result = await originalRunTirion(runOpts);
+        await recordEvent("tirion.finished", {
+          issueKey: item.issueKey,
+          status: result.status,
+          costUsd: result.costUsd,
+          inputTokens: result.inputTokens,
+          outputTokens: result.outputTokens,
+        }, item.id);
+        return result;
+      },
+    };
+
+    try {
+      const result = await processItem(
+        item,
+        {
+          db,
+          cfg,
+          log,
+          fixDeps: wrappedFixDeps,
+          queries,
+          recordEvent,
+          budgetUsd: opts.budgetUsd,
+          nightId,
+        },
+        fixDeps.model,
+        resumeOrRunFn
+      );
+
+      // Tally result
+      switch (result.status) {
+        case "merged": {
+          merged++;
+          // Run post-merge check
+          const updatedItem = await queries.getItem(db, item.id);
+          const pmResult = await postMergeFn(postMergeDeps, updatedItem ?? item, baselineOk);
+          await recordEvent("postmerge", { issueKey: item.issueKey, result: pmResult });
+
+          if (pmResult === "reverted" || pmResult === "revert_failed") {
+            // Item was merged but got reverted
+            merged--;
+            reverted++;
+            // Check if the item became parked
+            const revertedItem = await queries.getItem(db, item.id);
+            if (revertedItem?.status === "parked") {
+              parked++;
+            }
+          }
+          break;
+        }
+        case "parked":
+          parked++;
+          break;
+        case "requeued":
+          requeued++;
+          break;
+        case "failed":
+          failed++;
+          break;
+      }
+    } catch (err: unknown) {
+      if (err instanceof Error && err.message === "budget exceeded") {
+        return await finishNight("budget");
+      }
+      const message = err instanceof Error ? err.message : String(err);
+      await queries.updateItem(db, item.id, {
+        status: "failed",
+        parkReason: message.slice(0, 300),
+      });
+      failed++;
+      log.error({ err, issueKey: item.issueKey }, "Failed to process item");
+    }
+
+    processedCount++;
+    lastHeartbeatTime = now();
+
+    // Re-scout if needed
+    if (now() - lastScoutTime >= opts.rescoutMs) {
+      await scoutFn({ sonar, github, db, cfg, nightId, log });
+      lastScoutTime = now();
+    }
+  }
+}

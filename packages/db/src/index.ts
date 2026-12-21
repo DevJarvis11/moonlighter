@@ -12,4 +12,9 @@ export {
   startNight,
   knownKeys,
   activeFiles,
+  nightSpendUsd,
+  getItem,
+  countQueued,
+  finishNight,
+  latestRunningNight,
 } from "./queries.js";

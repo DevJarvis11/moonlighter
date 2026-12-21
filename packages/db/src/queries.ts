@@ -1,4 +1,4 @@
-import { eq, desc, or } from "drizzle-orm";
+import { eq, desc, or, and, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { nights, workItems, checkpoints, events } from "./schema.js";
 import type { SonarIssue } from "@moonlighter/shared";
@@ -122,4 +122,70 @@ export async function activeFiles(db: Db): Promise<Set<string>> {
     .from(workItems)
     .where(or(eq(workItems.status, "queued"), eq(workItems.status, "in_progress")));
   return new Set(rows.map((r) => r.file));
+}
+
+/**
+ * Get total spend in USD for a night from tirion.finished and omega.spend events only.
+ */
+export async function nightSpendUsd(db: Db, nightId: string): Promise<number> {
+  const rows = await db
+    .select({ data: events.data })
+    .from(events)
+    .where(and(eq(events.nightId, nightId), inArray(events.kind, ["tirion.finished", "omega.spend"])));
+  
+  let total = 0;
+  for (const row of rows) {
+    const data = row.data as Record<string, unknown>;
+    const costUsd = data["costUsd"];
+    if (typeof costUsd === "number") {
+      total += costUsd;
+    }
+  }
+  return total;
+}
+
+/**
+ * Get a work item by id.
+ */
+export async function getItem(db: Db, id: number): Promise<WorkItem | null> {
+  const rows = await db
+    .select()
+    .from(workItems)
+    .where(eq(workItems.id, id))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * Get count of queued items.
+ */
+export async function countQueued(db: Db): Promise<number> {
+  const rows = await db
+    .select({ id: workItems.id })
+    .from(workItems)
+    .where(eq(workItems.status, "queued"));
+  return rows.length;
+}
+
+/**
+ * Finish a night run.
+ */
+export async function finishNight(db: Db, nightId: string, status: "finished" | "stopped"): Promise<void> {
+  await db
+    .update(nights)
+    .set({ status, endedAt: new Date() })
+    .where(eq(nights.id, nightId));
+}
+
+/**
+ * Get the latest running night.
+ */
+export async function latestRunningNight(db: Db): Promise<string | null> {
+  const rows = await db
+    .select({ id: nights.id })
+    .from(nights)
+    .where(eq(nights.status, "running"))
+    .orderBy(desc(nights.startedAt))
+    .limit(1);
+  return rows[0]?.id ?? null;
 }

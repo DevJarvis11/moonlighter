@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Lint, test, SonarQube
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: moonlighter
+          POSTGRES_PASSWORD: moonlighter
+          POSTGRES_DB: moonlighter_test
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U moonlighter -d moonlighter_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # SonarQube needs full history for new-code detection and blame
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+
+      - run: pnpm typecheck
+
+      - name: Test with coverage
+        run: pnpm test:coverage
+        env:
+          TEST_DATABASE_URL: postgres://moonlighter:moonlighter@localhost:54329/moonlighter_test
+
+      - name: SonarQube scan
+        uses: SonarSource/sonarqube-scan-action@v9
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
