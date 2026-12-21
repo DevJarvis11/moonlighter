@@ -43,6 +43,7 @@ export interface NightOptions {
   maxPrsPerHour: number;
   heartbeatMs: number;
   rescoutMs: number;
+  untilEmpty?: boolean;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -194,6 +195,16 @@ async function processItem(
     } else if (updatedItem.status === "parked") {
       return { status: "parked" };
     } else if (updatedItem.status === "queued") {
+      // If workflow result is not succeeded, mark as failed even if status is queued
+      if (result.status !== "succeeded") {
+        const errorReason = result.error ?? `workflow ${result.status}`;
+        log.warn({ issueKey: item.issueKey, status: result.status, error: result.error }, "item failed");
+        await queries.updateItem(db, item.id, {
+          status: "failed",
+          parkReason: errorReason,
+        });
+        return { status: "failed" };
+      }
       return { status: "requeued" };
     } else {
       // Any other status (in_progress, failed) - mark as failed
@@ -477,6 +488,17 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
     const item = await queries.nextQueued(db);
 
     if (!item) {
+      // untilEmpty: re-scout once immediately, then finish if still empty
+      if (opts.untilEmpty) {
+        await scoutFn({ sonar, github, db, cfg, nightId, log });
+        const nextItem = await queries.nextQueued(db);
+        if (!nextItem) {
+          return await finishNight("done");
+        }
+        // Found something after scout - process it on next iteration
+        continue;
+      }
+
       // Heartbeat while idle
       const elapsedMs = now() - lastHeartbeatTime;
       if (elapsedMs >= opts.heartbeatMs) {

@@ -13,19 +13,20 @@ import { createModelProvider } from "./integrations/model.js";
 import { runTirion } from "./integrations/tirion.js";
 import { selectCandidates } from "./agents/scout.js";
 import { runNight } from "./night.js";
-import { seedDemoRepo, createDemoSonar, createDemoGitHub, createDemoConfig } from "./demo.js";
+import { seedDemoRepo, createDemoSonar, createDemoGitHub, createDemoConfig, demoPaths, createDemoModel, demoBudgetFactory } from "./demo.js";
 
 function printUsage(): never {
   console.log(`Usage: crew <command> [options]
 
 Commands:
-  run [--max-items N] [--hours H] [--budget USD] [--demo]   Run the night loop
-  resume [--demo]                                            Resume (run with max-items 0)
+  run [--max-items N] [--hours H] [--budget USD] [--until-empty] [--demo]   Run the night loop
+  resume [--demo]                                                            Resume (run with max-items 0, implies --until-empty)
 
 Run options:
   --max-items N  Max items to process (default: 50)
   --hours H      Max hours to run (default: 7)
   --budget USD   Budget in USD (default: 10)
+  --until-empty  Stop when queue is empty instead of heartbeating
   --demo         Run in demo mode (no external APIs, local fake repo)
 
 Resume options:
@@ -86,15 +87,24 @@ async function main(): Promise<void> {
   // Find repo root
   const repoRoot = await findRepoRoot();
 
+  // Check for demo mode
+  const isDemo = opts["demo"] === true;
+
+  // In demo mode, set placeholder env values before loadConfig (only if not set)
+  if (isDemo) {
+    if (!process.env["AWS_BEARER_TOKEN_BEDROCK"]) process.env["AWS_BEARER_TOKEN_BEDROCK"] = "demo";
+    if (!process.env["SONAR_TOKEN"]) process.env["SONAR_TOKEN"] = "demo";
+    if (!process.env["GH_TOKEN"]) process.env["GH_TOKEN"] = "demo";
+    if (!process.env["DATABASE_URL"]) process.env["DATABASE_URL"] = "demo";
+  }
+
   // Load config
   const fs = await import("node:fs/promises");
   const yamlText = await fs.readFile(join(repoRoot, "moonlighter.config.yaml"), "utf-8");
   let cfg = loadConfig(process.env, yamlText);
 
-  // Check for demo mode
-  const isDemo = opts["demo"] === true;
+  // In demo mode, override config with demo values
   if (isDemo) {
-    // In demo mode, use DEMO_DATABASE_URL and override config
     cfg = createDemoConfig(repoRoot, cfg);
     process.env["DATABASE_URL"] = cfg.secrets.databaseUrl;
   }
@@ -190,14 +200,12 @@ async function main(): Promise<void> {
   process.on("SIGTERM", handleSignal);
 
   // Build deps
-  const demoDir = join(repoRoot, ".demo");
-  const githubStateFile = join(demoDir, "github.json");
-  const originDir = join(demoDir, "origin.git");
+  const { stateFile: githubStateFile, originDir } = demoPaths(repoRoot);
   
   const sonar = isDemo ? createDemoSonar(githubStateFile) : createSonar(cfg);
   const github = isDemo ? createDemoGitHub(githubStateFile, originDir) : createGitHub(cfg);
   const store = createDbStore(db);
-  const model = createModelProvider(cfg);
+  const model = isDemo ? createDemoModel(cfg.model.id) : createModelProvider(cfg);
 
   // Import git functions
   const git = await import("./integrations/git.js");
@@ -228,6 +236,7 @@ async function main(): Promise<void> {
   const maxItemsStr = opts["max-items"];
   const hoursStr = opts["hours"];
   const budgetStr = opts["budget"];
+  const untilEmpty = isResume || opts["until-empty"] === true;
   
   const maxItems = isResume ? 0 : (typeof maxItemsStr === "string" ? parseInt(maxItemsStr, 10) : 50);
   const hours = typeof hoursStr === "string" ? parseFloat(hoursStr) : 7;
@@ -241,6 +250,7 @@ async function main(): Promise<void> {
     maxPrsPerHour: 4,
     heartbeatMs: 5 * 60 * 1000,
     rescoutMs: 30 * 60 * 1000,
+    untilEmpty,
   };
 
   try {
@@ -253,6 +263,7 @@ async function main(): Promise<void> {
         sonar,
         github,
         fixDeps,
+        budgetFactory: isDemo ? demoBudgetFactory : undefined,
       },
       nightOpts
     );

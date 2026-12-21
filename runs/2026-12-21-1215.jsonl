@@ -1,0 +1,20 @@
+{"level":30,"time":1797835508932,"pid":4003408,"hostname":"QGW-L349","found":3,"eligible":0,"queued":0,"msg":"scout completed"}
+{"level":30,"time":1797835508938,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":1797835508983,"pid":4003408,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/moonlighter/.demo/worktrees/DEMO-2","issueKey":"DEMO-2","msg":"Worktree prepared"}
+{"level":30,"time":1797835509049,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","attempt":1,"sha":"7993e77d036bcf17c4e02092036e6a42f58cd350","msg":"Fix committed"}
+{"level":30,"time":1797835509101,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","msg":"Verification passed"}
+{"level":30,"time":1797835509136,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","verdict":"approve","msg":"Review decoded"}
+{"level":30,"time":1797835509156,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","branch":"night/DEMO-2","msg":"Branch pushed"}
+{"level":30,"time":1797835509160,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","prNumber":2,"msg":"PR opened"}
+{"level":30,"time":1797835517167,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","result":"OK","msg":"Quality gate result"}
+{"level":30,"time":1797835517211,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","prNumber":2,"result":"merged","msg":"PR merged"}
+{"level":30,"time":1797835517284,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":1797835517307,"pid":4003408,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/moonlighter/.demo/worktrees/DEMO-3","issueKey":"DEMO-3","msg":"Worktree prepared"}
+{"level":30,"time":1797835517362,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","attempt":1,"sha":"bae9107d47937538879acec2db72bbdfdf09cc60","msg":"Fix committed"}
+{"level":30,"time":1797835517412,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","msg":"Verification passed"}
+{"level":30,"time":1797835517421,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","verdict":"approve","msg":"Review decoded"}
+{"level":30,"time":1797835517438,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","branch":"night/DEMO-3","msg":"Branch pushed"}
+{"level":30,"time":1797835517442,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","prNumber":3,"msg":"PR opened"}
+{"level":30,"time":1797835517445,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","result":"OK","msg":"Quality gate result"}
+{"level":30,"time":1797835517482,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","prNumber":3,"result":"merged","msg":"PR merged"}
+{"level":30,"time":1797835517551,"pid":4003408,"hostname":"QGW-L349","found":3,"eligible":0,"queued":0,"msg":"scout completed"}

@@ -2,6 +2,7 @@ import { join, dirname } from "node:path";
 import { promisify } from "node:util";
 import { execFile as execFileCb } from "node:child_process";
 import { mkdir, rm, writeFile, readFile, access } from "node:fs/promises";
+import { scriptedModel } from "@future-agi/omega-core/testing";
 import type { SonarIssue, Config } from "@moonlighter/shared";
 import type { SonarClient } from "./integrations/sonar.js";
 import type { GitHubClient } from "./integrations/github.js";
@@ -11,9 +12,35 @@ const execFile = promisify(execFileCb);
 /**
  * Demo mode constants
  */
-export const DEMO_DATABASE_URL = process.env["DEMO_DATABASE_URL"] ?? 
-  "postgres://moonlighter:bardog#66@localhost:54329/moonlighter_demo";
+export const DEMO_DATABASE_URL = process.env["DEMO_DATABASE_URL"] ??
+  "postgres://moonlighter:moonlighter@localhost:54329/moonlighter_demo";
 export const DEMO_GATE_MS = parseInt(process.env["DEMO_GATE_MS"] ?? "8000", 10);
+
+/**
+ * Paths for the demo environment.
+ * All under <repoRoot>/.demo
+ */
+export interface DemoPaths {
+  demoDir: string;
+  targetDir: string;
+  originDir: string;
+  stateFile: string;
+  worktreeRoot: string;
+}
+
+/**
+ * Get demo paths for a given repo root.
+ */
+export function demoPaths(repoRoot: string): DemoPaths {
+  const demoDir = join(repoRoot, ".demo");
+  return {
+    demoDir,
+    targetDir: join(demoDir, "target"),
+    originDir: join(demoDir, "origin.git"),
+    stateFile: join(demoDir, "github.json"),
+    worktreeRoot: join(demoDir, "worktrees"),
+  };
+}
 
 /**
  * State file for GitHub demo
@@ -33,9 +60,8 @@ interface GitHubState {
  * Seed the demo repository with initial Python files.
  * Creates .demo/target (clone) with origin .demo/origin.git (bare).
  */
-export async function seedDemoRepo(root: string): Promise<void> {
-  const originDir = join(root, "origin.git");
-  const targetDir = join(root, "target");
+export async function seedDemoRepo(repoRoot: string): Promise<void> {
+  const { targetDir, originDir } = demoPaths(repoRoot);
 
   // Check if already exists
   try {
@@ -338,22 +364,37 @@ export function createDemoGitHub(stateFile: string, originDir: string): GitHubCl
  * Create a demo config.
  * Replaces secrets with demo values, sets up demo paths.
  */
-export function createDemoConfig(root: string, baseConfig: Config): Config {
-  const demoDir = join(root, ".demo");
-  const targetDir = join(demoDir, "target");
+function omitSetup<T extends { setupCommand?: unknown }>(
+  target: T
+): Omit<T, "setupCommand"> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { setupCommand: _removed, ...rest } = target;
+  return rest;
+}
+
+export function createDemoConfig(repoRoot: string, baseConfig: Config): Config {
+  const { targetDir, worktreeRoot } = demoPaths(repoRoot);
 
   return {
     ...baseConfig,
     target: {
-      ...baseConfig.target,
+      ...omitSetup(baseConfig.target),
       repoPath: targetDir,
-      worktreeRoot: join(demoDir, "worktrees"),
+      worktreeRoot,
       sonarProjectKey: "demo",
       sonarOrganization: "demo",
+      baseBranch: "main",
+      testCommand: ["python3", "-m", "unittest", "discover", "-s", "tests", "-q"],
+      owner: "demo",
+      repo: "demo",
+    },
+    rules: {
+      ...baseConfig.rules,
+      allow: ["python:S4790"],
     },
     tirion: {
       ...baseConfig.tirion,
-      bin: join(root, "scripts", "fake-tirion"),
+      bin: join(repoRoot, "scripts", "fake-tirion"),
     },
     secrets: {
       bedrockKey: "demo",
@@ -363,3 +404,32 @@ export function createDemoConfig(root: string, baseConfig: Config): Config {
     },
   };
 }
+
+/**
+ * Create a scripted model for demo mode.
+ * Returns approve verdicts for all review items.
+ */
+export function createDemoModel(modelId: string) {
+  return scriptedModel({
+    id: modelId,
+    turns: Array.from({ length: 50 }, () => ({
+      content: JSON.stringify({
+        verdict: "approve",
+        reason: "demo: scripted reviewer",
+      }),
+    })),
+  });
+}
+
+/**
+ * Demo budget factory for demo mode.
+ * No spend tracking - returns a mock budget that never blocks.
+ */
+export const demoBudgetFactory: typeof import("./core/budget.js").createNightBudget = (opts) => ({
+  model: opts.baseModel,
+  ledger: {
+    snapshot: () => ({ inputTokens: 0, outputTokens: 0, totalTokens: 0, usd: opts.spentUsd }),
+  } as unknown as import("@future-agi/omega-core").OmegaSpendBudgetLedger,
+  isExhausted: () => false,
+  spentUsd: () => opts.spentUsd,
+});

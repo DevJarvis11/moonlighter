@@ -139,6 +139,13 @@ describe("db queries", () => {
       const id = await startNight(db);
       expect(id).toMatch(/^\d{4}-\d{2}-\d{2}-\d{4}$/);
     });
+
+    it("two nights started in the same minute get distinct ids", async () => {
+      const id1 = await startNight(db);
+      const id2 = await startNight(db);
+      expect(id2).toBe(`${id1}-2`);
+      expect(id2).toMatch(/^\d{4}-\d{2}-\d{2}-\d{4}-2$/);
+    });
   });
 
   describe("inProgress", () => {

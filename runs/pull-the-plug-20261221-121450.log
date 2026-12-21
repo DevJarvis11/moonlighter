@@ -1,0 +1,67 @@
+$ tsx apps/crew/src/main.ts run --demo --max-items 3
+{"level":30,"time":1797835493330,"pid":4002420,"hostname":"QGW-L349","found":3,"eligible":3,"queued":3,"msg":"scout completed"}
+{"level":30,"time":1797835493336,"pid":4002420,"hostname":"QGW-L349","issueKey":"DEMO-1","attempt":0,"msg":"Starting fresh run"}
+(node:4002420) [OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT] Warning: tool calls re-run on resume: no durable tool journal. Set up a tool journal, or move effects after the last workflowInterrupt() call; see https://docs.futureagi.com/docs/omega/orchestration/workflows-execution#pause-inside-a-tool-step
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"level":30,"time":1797835493377,"pid":4002420,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/moonlighter/.demo/worktrees/DEMO-1","issueKey":"DEMO-1","msg":"Worktree prepared"}
+{"level":30,"time":1797835493434,"pid":4002420,"hostname":"QGW-L349","issueKey":"DEMO-1","attempt":1,"sha":"431b30098b3c6293521a33f75c539b7bb810c02e","msg":"Fix committed"}
+{"level":30,"time":1797835493488,"pid":4002420,"hostname":"QGW-L349","issueKey":"DEMO-1","msg":"Verification passed"}
+{"level":30,"time":1797835493520,"pid":4002420,"hostname":"QGW-L349","issueKey":"DEMO-1","verdict":"approve","msg":"Review decoded"}
+{"level":30,"time":1797835493539,"pid":4002420,"hostname":"QGW-L349","issueKey":"DEMO-1","branch":"night/DEMO-1","msg":"Branch pushed"}
+{"level":30,"time":1797835493543,"pid":4002420,"hostname":"QGW-L349","issueKey":"DEMO-1","prNumber":1,"msg":"PR opened"}
+$ tsx apps/crew/src/main.ts resume --demo --until-empty
+Continuing night 2026-12-21-1214
+{"level":30,"time":1797835498572,"pid":4002965,"hostname":"QGW-L349","issueKey":"DEMO-1","attempt":0,"phase":"after_superstep","msg":"Resuming from checkpoint"}
+(node:4002965) [OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT] Warning: tool calls re-run on resume: no durable tool journal. Set up a tool journal, or move effects after the last workflowInterrupt() call; see https://docs.futureagi.com/docs/omega/orchestration/workflows-execution#pause-inside-a-tool-step
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"level":30,"time":1797835506595,"pid":4002965,"hostname":"QGW-L349","issueKey":"DEMO-1","result":"OK","msg":"Quality gate result"}
+{"level":30,"time":1797835506644,"pid":4002965,"hostname":"QGW-L349","issueKey":"DEMO-1","prNumber":1,"result":"merged","msg":"PR merged"}
+{"level":30,"time":1797835506652,"pid":4002965,"hostname":"QGW-L349","issueKey":"DEMO-1","fromSuperstep":6,"nextNodeIds":["prepare","fix","verify","review","decide_review","open_pr","gate","merge","final"],"msg":"resumed"}
+{"level":30,"time":1797835506726,"pid":4002965,"hostname":"QGW-L349","found":3,"eligible":0,"queued":0,"msg":"scout completed"}
+{
+  "nightId": "2026-12-21-1214",
+  "merged": 1,
+  "parked": 0,
+  "failed": 0,
+  "requeued": 0,
+  "reverted": 0,
+  "costUsd": 0.0035,
+  "debtBefore": 30,
+  "debtAfter": 20,
+  "stoppedBy": "max_items"
+}
+$ tsx apps/crew/src/main.ts run --demo --max-items 3 --until-empty
+{"level":30,"time":1797835508932,"pid":4003408,"hostname":"QGW-L349","found":3,"eligible":0,"queued":0,"msg":"scout completed"}
+{"level":30,"time":1797835508938,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","attempt":0,"msg":"Starting fresh run"}
+(node:4003408) [OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT] Warning: tool calls re-run on resume: no durable tool journal. Set up a tool journal, or move effects after the last workflowInterrupt() call; see https://docs.futureagi.com/docs/omega/orchestration/workflows-execution#pause-inside-a-tool-step
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"level":30,"time":1797835508983,"pid":4003408,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/moonlighter/.demo/worktrees/DEMO-2","issueKey":"DEMO-2","msg":"Worktree prepared"}
+{"level":30,"time":1797835509049,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","attempt":1,"sha":"7993e77d036bcf17c4e02092036e6a42f58cd350","msg":"Fix committed"}
+{"level":30,"time":1797835509101,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","msg":"Verification passed"}
+{"level":30,"time":1797835509136,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","verdict":"approve","msg":"Review decoded"}
+{"level":30,"time":1797835509156,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","branch":"night/DEMO-2","msg":"Branch pushed"}
+{"level":30,"time":1797835509160,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","prNumber":2,"msg":"PR opened"}
+{"level":30,"time":1797835517167,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","result":"OK","msg":"Quality gate result"}
+{"level":30,"time":1797835517211,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-2","prNumber":2,"result":"merged","msg":"PR merged"}
+{"level":30,"time":1797835517284,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":1797835517307,"pid":4003408,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/moonlighter/.demo/worktrees/DEMO-3","issueKey":"DEMO-3","msg":"Worktree prepared"}
+{"level":30,"time":1797835517362,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","attempt":1,"sha":"bae9107d47937538879acec2db72bbdfdf09cc60","msg":"Fix committed"}
+{"level":30,"time":1797835517412,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","msg":"Verification passed"}
+{"level":30,"time":1797835517421,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","verdict":"approve","msg":"Review decoded"}
+{"level":30,"time":1797835517438,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","branch":"night/DEMO-3","msg":"Branch pushed"}
+{"level":30,"time":1797835517442,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","prNumber":3,"msg":"PR opened"}
+{"level":30,"time":1797835517445,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","result":"OK","msg":"Quality gate result"}
+{"level":30,"time":1797835517482,"pid":4003408,"hostname":"QGW-L349","issueKey":"DEMO-3","prNumber":3,"result":"merged","msg":"PR merged"}
+{"level":30,"time":1797835517551,"pid":4003408,"hostname":"QGW-L349","found":3,"eligible":0,"queued":0,"msg":"scout completed"}
+{
+  "nightId": "2026-12-21-1215",
+  "merged": 2,
+  "parked": 0,
+  "failed": 0,
+  "requeued": 0,
+  "reverted": 0,
+  "costUsd": 0.007,
+  "debtBefore": 20,
+  "debtAfter": 0,
+  "stoppedBy": "done"
+}

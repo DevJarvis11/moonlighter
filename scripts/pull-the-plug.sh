@@ -120,6 +120,15 @@ while true; do
         exit 1
     fi
     
+    # Check if crew process is still running
+    if ! kill -0 "$CREW_PID" 2>/dev/null; then
+        echo "Error: Crew process exited before reaching 'open_pr' checkpoint"
+        echo ""
+        echo "Last 30 lines of log:"
+        tail -30 "$LOG_FILE"
+        exit 1
+    fi
+    
     # Query the latest checkpoint for the first work item
     # Get work items with status 'in_progress'
     RESULT=$(docker compose exec -T "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -At -c \
@@ -169,10 +178,10 @@ echo ""
 echo "Step 5: Restarting crew..."
 
 # Resume from checkpoint
-pnpm crew resume --demo >> "$LOG_FILE" 2>&1
+pnpm crew resume --demo --until-empty >> "$LOG_FILE" 2>&1
 
 # Run again to finish queue
-pnpm crew run --demo --max-items 3 >> "$LOG_FILE" 2>&1
+pnpm crew run --demo --max-items 3 --until-empty >> "$LOG_FILE" 2>&1
 
 echo "Crew completed"
 echo ""

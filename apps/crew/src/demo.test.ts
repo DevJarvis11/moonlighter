@@ -3,11 +3,16 @@ import { join } from "node:path";
 import { rm, mkdir, readFile, writeFile, mkdtemp } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import type { Config } from "@moonlighter/shared";
 import { 
   seedDemoRepo, 
   createDemoSonar, 
   createDemoGitHub,
+  createDemoConfig,
+  createDemoModel,
+  demoBudgetFactory,
   DEMO_GATE_MS,
+  demoPaths,
 } from "./demo.js";
 
 const exec = promisify(execFile);
@@ -21,8 +26,7 @@ describe("demo", () => {
   beforeEach(async () => {
     await mkdir(TEST_ROOT, { recursive: true });
     testDir = await mkdtemp(join(TEST_ROOT, "demo-test-"));
-    // No .demo subdirectory - tests use root directly to avoid cross-device link issues
-    demoDir = testDir;
+    demoDir = join(testDir, ".demo");
   });
 
   afterEach(async () => {
@@ -33,8 +37,7 @@ describe("demo", () => {
     it("creates repo with 3 Python files containing md5 calls", async () => {
       await seedDemoRepo(testDir);
 
-      const targetDir = join(demoDir, "target");
-      const originDir = join(demoDir, "origin.git");
+      const { targetDir, originDir } = demoPaths(testDir);
 
       // Check that dirs exist
       await expect(access(targetDir), "target dir exists").resolves.toBeUndefined();
@@ -235,6 +238,80 @@ describe("demo", () => {
       await exec("git", ["fetch", "origin"], { cwd: targetDir });
       const { stdout: log } = await exec("git", ["log", "origin/main", "--oneline"], { cwd: targetDir });
       expect(log).toContain("#1)");
+    });
+  });
+
+  describe("createDemoConfig", () => {
+    it("excludes setupCommand from target", () => {
+      const cfgWithSetup: Config = {
+        target: {
+          repoPath: "/tmp/test",
+          owner: "test",
+          repo: "test",
+          baseBranch: "main",
+          sonarProjectKey: "test",
+          sonarOrganization: "test",
+          worktreeRoot: "/tmp/worktrees",
+          testCommand: ["python3", "-m", "unittest"],
+          setupCommand: ["uv", "sync"],
+        },
+        rules: {
+          allow: ["python:S4790"],
+          playbooks: {},
+        },
+        limits: {
+          maxFilesPerPr: 10,
+          maxLinesPerPr: 500,
+          maxAttempts: 3,
+          maxEffortMinutes: 30,
+          forbiddenPaths: [],
+        },
+        model: {
+          id: "test",
+          name: "Test",
+          baseUrl: "https://example.com",
+          inputPerMillionUsd: 1,
+          outputPerMillionUsd: 1,
+        },
+        tirion: {
+          bin: "/usr/bin/tirion",
+          timeoutSec: 60,
+        },
+        polling: {
+          intervalMs: 1000,
+          gateTimeoutMs: 10000,
+        },
+        secrets: {
+          bedrockKey: "test",
+          sonarToken: "test",
+          ghToken: "test",
+          databaseUrl: "test",
+        },
+      };
+
+      const result = createDemoConfig(testDir, cfgWithSetup);
+      expect(result.target.setupCommand).toBeUndefined();
+    });
+  });
+
+  describe("createDemoModel", () => {
+    it("returns a model with the specified id", () => {
+      const model = createDemoModel("glm5");
+      expect(model.id).toBe("glm5");
+    });
+  });
+
+  describe("demoBudgetFactory", () => {
+    it("returns the base model unchanged", () => {
+      const baseModel = { id: "test-model" } as unknown as import("@future-agi/omega-core").ModelProvider;
+      const budget = demoBudgetFactory({
+        nightId: "test-night",
+        budgetUsd: 10,
+        cfg: {} as import("@moonlighter/shared").Config,
+        spentUsd: 0,
+        baseModel,
+      });
+      expect(budget.model).toBe(baseModel);
     });
   });
 });

@@ -361,6 +361,27 @@ describe("runNight", () => {
     expect(scoutCount).toBeGreaterThanOrEqual(2);
   });
 
+  it("until-empty stops when nothing is left", async () => {
+    const { deps, fakeQueries } = setupFakes();
+
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+
+    // First call returns nothing (queue empty), second call after scout still empty
+    vi.mocked(fakeQueries.nextQueued!)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null);
+
+    const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+    const opts = createOpts({ untilEmpty: true });
+
+    const result = await runNight({ ...deps, scoutFn, q: fakeQueries } as NightDeps, opts);
+
+    // Should have scouted twice: once at startup, once for the untilEmpty check
+    expect(scoutFn).toHaveBeenCalledTimes(2);
+    expect(result.stoppedBy).toBe("done");
+  });
+
   // Skipping this test as it requires a full db mock chain for activeFiles/knownKeys
   // which are called by scout. The core tally logic is tested by the other tests.
   it("tallies parked and requeued items by their stored status", async () => {
@@ -388,7 +409,10 @@ describe("runNight", () => {
     // Fake scoutFn to avoid db calls for activeFiles/knownKeys
     const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
 
-    const result = await runNight({ ...deps, scoutFn, q: fakeQueries } as NightDeps, opts);
+    // resumeOrRunFn must return succeeded for requeued to be counted (otherwise failed)
+    const resumeOrRunFn = vi.fn().mockResolvedValue({ status: "succeeded", resumed: true, steps: [] });
+
+    const result = await runNight({ ...deps, scoutFn, resumeOrRunFn, q: fakeQueries } as NightDeps, opts);
 
     expect(result.parked).toBe(1);
     expect(result.requeued).toBe(1);
@@ -564,5 +588,53 @@ describe("runNight", () => {
       inputTokens: 100,
       outputTokens: 10,
     });
+  });
+
+  it("marks item failed when workflow fails on first step (queued status)", async () => {
+    // Regression: a workflow that fails in its first step never sets in_progress,
+    // so the item stays "queued" but the workflow result is not "succeeded".
+    // This must be marked as failed, not requeued.
+    const { deps, fakeQueries } = setupFakes();
+    const queuedItem = createFakeWorkItem({ id: 1, issueKey: "TEST-999" });
+
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+    vi.mocked(fakeQueries.nextQueued!)
+      .mockResolvedValueOnce(queuedItem)
+      .mockResolvedValue(null);
+    // getItem returns still "queued" - workflow never updated it
+    vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...queuedItem, status: "queued" });
+
+    // Workflow failed with an error on first step
+    const resumeOrRunFn = vi.fn().mockResolvedValue({
+      status: "failed",
+      resumed: false,
+      steps: [],
+      error: "prepare: could not read file",
+    });
+
+    const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+    const opts = createOpts({ maxItems: 1 });
+
+    const result = await runNight({
+      ...deps,
+      scoutFn,
+      resumeOrRunFn,
+      q: fakeQueries,
+    } as NightDeps, opts);
+
+    // Should be failed, not requeued
+    expect(result.failed).toBe(1);
+    expect(result.requeued).toBe(0);
+
+    // Should have updated the item to failed with the workflow error
+    expect(fakeQueries.updateItem).toHaveBeenCalledWith(
+      expect.anything(),
+      1,
+      expect.objectContaining({
+        status: "failed",
+        parkReason: "prepare: could not read file",
+      })
+    );
   });
 });

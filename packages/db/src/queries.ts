@@ -95,10 +95,24 @@ export async function startNight(db: Db): Promise<string> {
   const day = String(now.getDate()).padStart(2, "0");
   const hour = String(now.getHours()).padStart(2, "0");
   const minute = String(now.getMinutes()).padStart(2, "0");
-  const id = `${year}-${month}-${day}-${hour}${minute}`;
-  
-  await db.insert(nights).values({ id, status: "running" });
-  return id;
+  const baseId = `${year}-${month}-${day}-${hour}${minute}`;
+
+  // Try base id first, then with suffixes -2, -3, ... up to 20 tries
+  for (let suffix = 0; suffix <= 20; suffix++) {
+    const id = suffix === 0 ? baseId : `${baseId}-${String(suffix + 1)}`;
+    const rows = await db
+      .insert(nights)
+      .values({ id, status: "running" })
+      .onConflictDoNothing({ target: nights.id })
+      .returning({ id: nights.id });
+    
+    if (rows.length > 0) {
+      return id;
+    }
+  }
+
+  // This should never happen in practice (20 suffixes is plenty)
+  throw new Error("Could not create night: too many conflicts");
 }
 
 /**
