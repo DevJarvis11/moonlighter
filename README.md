@@ -32,6 +32,8 @@ Built for the WeMakeDevs **Night Shift** hackathon (17–23 December 2026). The 
 - [Other AI tools used](#other-ai-tools-used)
 - [License](#license)
 
+The full functional and technical design, with diagrams, is in [docs/PROJECT.md](docs/PROJECT.md), also as a Word document: [docs/Moonlighter-Design.docx](docs/Moonlighter-Design.docx).
+
 ---
 
 ## Why
