@@ -26,6 +26,7 @@ Built for the WeMakeDevs **Night Shift** hackathon (17–23 December 2026). The 
 - [Pull-the-plug demo (no API keys)](#pull-the-plug-demo-no-api-keys)
 - [Configuration](#configuration)
 - [Results so far](#results-so-far)
+- [Verify the overnight run yourself](#verify-the-overnight-run-yourself)
 - [Development](#development)
 - [Limitations](#limitations)
 - [Other AI tools used](#other-ai-tools-used)
@@ -284,12 +285,39 @@ Needs Docker, Node ≥ 22.18, pnpm and python3, and **no API keys**. The demo:
 
 - **Live trial on the fork (21 Dec):** 3 issues, **3 PRs merged** ([#1](https://github.com/DevJarvis11/streamlink/pull/1), [#2](https://github.com/DevJarvis11/streamlink/pull/2), [#3](https://github.com/DevJarvis11/streamlink/pull/3)). Each one passed the SonarQube gate and the full post-merge test run. Debt went from **675 to 655 minutes** for **$0.27** of model spend.
 - **Quality gate passing on `main`** for this repository: 87.8% coverage, no bugs, no vulnerabilities, A ratings ([SonarQube Cloud](https://sonarcloud.io/summary/new_code?id=DevJarvis11_moonlighter)).
-- **Built with Tirion:** 56 headless Tirion runs on GLM 5 for $113.07 of model spend. The ledger of every run and every prompt is in [`docs/tirion/`](docs/tirion/).
+- **Built with Tirion:** 56 headless Tirion runs on GLM 5, about $113 by Tirion's own local cost estimate. The ledger of every run and every prompt is in [`docs/tirion/`](docs/tirion/).
 - **Pull-the-plug, keyless:** `pnpm demo:pull-the-plug` passes all five checks; the log of a run is in `runs/pull-the-plug-*.log`.
 - **The trials found real bugs, now fixed:** missing Python environments in fresh worktrees, a relative prompt path, failed jobs left in progress, and the reviewer's spend not being counted.
 - **Honest note:** PR #1 renamed a constructor keyword argument. No caller in the repository used it, so behaviour didn't change, but it was the wrong way to fix that rule. The S1845 recipe now forbids renaming parameters.
 
 Overnight runs and their Morning Reports are saved in `runs/` and `reports/`.
+
+## Verify the overnight run yourself
+
+Every line of `runs/<night>.jsonl` is one JSON object with an ISO-8601 UTC time, the night id and an event name. The crew writes a `heartbeat` every 5 minutes, even when the queue is empty, with the elapsed minutes, the queue size, merges, parks and spend so far.
+
+```json
+{"level":30,"time":"2026-12-21T11:44:26.333Z","nightId":"2026-12-21-1714","event":"night.started","data":{"budgetUsd":1,"hours":7,"maxItems":3,"maxPrsPerHour":4},"msg":"night.started"}
+```
+
+| Event | Meaning |
+|---|---|
+| `night.started` / `night.continued` | The run began, or restarted after a crash and picked up the same night |
+| `debt.measured` | SonarQube technical debt (minutes) at the start |
+| `tirion.finished` | Tirion finished a fix attempt |
+| `pr.opened` | A pull request was opened on the fork |
+| `item.merged` / `item.parked` / `item.failed` / `item.requeued` | What happened to each issue |
+| `postmerge` | Full test suite on the fork's main after a merge |
+| `heartbeat` | Every 5 minutes: elapsed time, queue, merges, spend |
+| `night.finished` | Debt before and after, totals |
+
+Check any log with one command. It uses only Node built-ins and needs no keys:
+
+```bash
+pnpm verify:run runs/<night>.jsonl --repo DevJarvis11/streamlink
+```
+
+It prints the first and last timestamps, the span, the largest gap between lines and the event counts, then checks that the span is at least 6 hours, no gap is longer than 15 minutes, and the night was started by the crew. With `--repo` it also lists the fork's pull requests created inside that window, using GitHub's own timestamps, so the log can be cross-checked against records that live outside this machine. SonarQube's analysis history on the fork gives a second independent timeline.
 
 ## Development
 

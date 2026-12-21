@@ -9,7 +9,7 @@ tirion --prompt @<prompt>.md --cd <repo> --format result-json \
 
 Model: GLM 5 (`zai.glm-5`) on Amazon Bedrock through the Mantle endpoint. Claude Code wrote each prompt, then checked Tirion's change with lint, typecheck, the full test suite and live runs, and wrote the next prompt from what failed. Prompts are in [`prompts/`](prompts/). Tirion reports `incomplete` or `failed` when it stops before its own final check passes (often because its sandbox has no network or database); Claude Code then ran that check outside the sandbox and sent the exact errors back.
 
-**56 runs, $113.07 of model spend.**
+**56 runs, $113.07 of model spend by Tirion's own local cost estimate** (token counts reported by the provider, priced at the configured GLM 5 rates; the AWS bill is the authoritative figure).
 
 | Run | Outcome | Time | Tool calls | Input tokens | Output tokens | Cost |
 |---|---|---|---|---|---|---|

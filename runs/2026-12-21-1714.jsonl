@@ -1,0 +1,23 @@
+{"level":30,"time":"2026-12-21T11:44:26.333Z","nightId":"2026-12-21-1714","event":"night.started","data":{"budgetUsd":1,"hours":7,"maxItems":3,"maxPrsPerHour":4},"msg":"night.started"}
+{"level":30,"time":"2026-12-21T11:44:26.335Z","nightId":"2026-12-21-1714","event":"debt.measured","data":{"debt":30},"msg":"debt.measured"}
+{"level":30,"time":"2026-12-21T11:44:26.431Z","nightId":"2026-12-21-1714","event":"baseline","data":{"ok":true},"msg":"baseline"}
+{"level":30,"time":"2026-12-21T11:44:26.439Z","nightId":"2026-12-21-1714","found":3,"eligible":3,"queued":3,"msg":"scout completed"}
+{"level":30,"time":"2026-12-21T11:44:26.443Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":"2026-12-21T11:44:26.480Z","nightId":"2026-12-21-1714","worktree":"/home/ankith/nightshift/moonlighter/.demo/worktrees/DEMO-1","issueKey":"DEMO-1","msg":"Worktree prepared"}
+{"level":30,"time":"2026-12-21T11:44:26.526Z","nightId":"2026-12-21-1714","event":"tirion.finished","workItemId":1,"data":{"issueKey":"DEMO-1","status":"done","costUsd":0.0035,"inputTokens":1234,"outputTokens":567},"msg":"tirion.finished"}
+{"level":30,"time":"2026-12-21T11:44:26.539Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","attempt":1,"sha":"df5f268330edc3653c26fbac91ac80c87c22c9f5","msg":"Fix committed"}
+{"level":30,"time":"2026-12-21T11:44:26.588Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","msg":"Verification passed"}
+{"level":30,"time":"2026-12-21T11:44:26.620Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","verdict":"approve","msg":"Review decoded"}
+{"level":30,"time":"2026-12-21T11:44:26.640Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","branch":"night/DEMO-1","msg":"Branch pushed"}
+{"level":30,"time":"2026-12-21T11:44:26.644Z","nightId":"2026-12-21-1714","event":"pr.opened","data":{"prNumber":1,"branch":"night/DEMO-1","title":"fix(python:S4790): Make sure that hashing data is safe here."},"msg":"pr.opened"}
+{"level":30,"time":"2026-12-21T11:44:26.645Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","prNumber":1,"msg":"PR opened"}
+{"level":30,"time":"2026-12-21T11:44:31.535Z","nightId":"2026-12-21-1714","event":"night.continued","data":{"budgetUsd":1,"hours":7,"maxItems":0,"maxPrsPerHour":4},"msg":"night.continued"}
+{"level":30,"time":"2026-12-21T11:44:31.538Z","nightId":"2026-12-21-1714","event":"debt.measured","data":{"debt":30},"msg":"debt.measured"}
+{"level":30,"time":"2026-12-21T11:44:31.542Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","attempt":0,"phase":"after_superstep","msg":"Resuming from checkpoint"}
+{"level":30,"time":"2026-12-21T11:44:39.565Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","result":"OK","msg":"Quality gate result"}
+{"level":30,"time":"2026-12-21T11:44:39.614Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","prNumber":1,"result":"merged","msg":"PR merged"}
+{"level":30,"time":"2026-12-21T11:44:39.621Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","fromSuperstep":6,"nextNodeIds":["prepare","fix","verify","review","decide_review","open_pr","gate","merge","final"],"msg":"resumed"}
+{"level":30,"time":"2026-12-21T11:44:39.631Z","nightId":"2026-12-21-1714","event":"item.merged","workItemId":1,"data":{"issueKey":"DEMO-1","prNumber":1},"msg":"item.merged"}
+{"level":30,"time":"2026-12-21T11:44:39.683Z","nightId":"2026-12-21-1714","event":"baseline","data":{"ok":true},"msg":"baseline"}
+{"level":30,"time":"2026-12-21T11:44:39.688Z","nightId":"2026-12-21-1714","found":3,"eligible":0,"queued":0,"msg":"scout completed"}
+{"level":30,"time":"2026-12-21T11:44:39.692Z","nightId":"2026-12-21-1714","event":"night.finished","data":{"nightId":"2026-12-21-1714","merged":1,"parked":0,"failed":0,"requeued":0,"reverted":0,"costUsd":0.0035,"debtBefore":30,"debtAfter":20,"stoppedBy":"max_items"},"msg":"night.finished"}

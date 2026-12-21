@@ -11,6 +11,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:coverage": "turbo run test:coverage",
+    "test:scripts": "vitest run --config scripts/vitest.config.mjs",
+    "verify:run": "node scripts/verify-run.mjs",
     "crew": "tsx apps/crew/src/main.ts",
     "demo:pull-the-plug": "DEMO_DATABASE_URL=${DEMO_DATABASE_URL:-postgres://moonlighter:moonlighter@localhost:54329/moonlighter_demo} bash scripts/pull-the-plug.sh"
   },

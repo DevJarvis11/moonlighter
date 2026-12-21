@@ -50,6 +50,9 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://moonlighter:moonlighter@localhost:54329/moonlighter_test
 
+      - name: Test run-log verifier
+        run: pnpm test:scripts
+
       - name: SonarQube scan
         uses: SonarSource/sonarqube-scan-action@v9
         env:

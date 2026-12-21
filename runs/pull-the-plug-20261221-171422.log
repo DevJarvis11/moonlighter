@@ -1,0 +1,89 @@
+$ tsx apps/crew/src/main.ts run --demo --max-items 3
+{"level":30,"time":"2026-12-21T11:44:26.333Z","nightId":"2026-12-21-1714","event":"night.started","data":{"budgetUsd":1,"hours":7,"maxItems":3,"maxPrsPerHour":4},"msg":"night.started"}
+{"level":30,"time":"2026-12-21T11:44:26.335Z","nightId":"2026-12-21-1714","event":"debt.measured","data":{"debt":30},"msg":"debt.measured"}
+{"level":30,"time":"2026-12-21T11:44:26.431Z","nightId":"2026-12-21-1714","event":"baseline","data":{"ok":true},"msg":"baseline"}
+{"level":30,"time":"2026-12-21T11:44:26.439Z","nightId":"2026-12-21-1714","found":3,"eligible":3,"queued":3,"msg":"scout completed"}
+{"level":30,"time":"2026-12-21T11:44:26.443Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","attempt":0,"msg":"Starting fresh run"}
+(node:500188) [OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT] Warning: tool calls re-run on resume: no durable tool journal. Set up a tool journal, or move effects after the last workflowInterrupt() call; see https://docs.futureagi.com/docs/omega/orchestration/workflows-execution#pause-inside-a-tool-step
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"level":30,"time":"2026-12-21T11:44:26.480Z","nightId":"2026-12-21-1714","worktree":"/home/ankith/nightshift/moonlighter/.demo/worktrees/DEMO-1","issueKey":"DEMO-1","msg":"Worktree prepared"}
+{"level":30,"time":"2026-12-21T11:44:26.526Z","nightId":"2026-12-21-1714","event":"tirion.finished","workItemId":1,"data":{"issueKey":"DEMO-1","status":"done","costUsd":0.0035,"inputTokens":1234,"outputTokens":567},"msg":"tirion.finished"}
+{"level":30,"time":"2026-12-21T11:44:26.539Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","attempt":1,"sha":"df5f268330edc3653c26fbac91ac80c87c22c9f5","msg":"Fix committed"}
+{"level":30,"time":"2026-12-21T11:44:26.588Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","msg":"Verification passed"}
+{"level":30,"time":"2026-12-21T11:44:26.620Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","verdict":"approve","msg":"Review decoded"}
+{"level":30,"time":"2026-12-21T11:44:26.640Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","branch":"night/DEMO-1","msg":"Branch pushed"}
+{"level":30,"time":"2026-12-21T11:44:26.644Z","nightId":"2026-12-21-1714","event":"pr.opened","data":{"prNumber":1,"branch":"night/DEMO-1","title":"fix(python:S4790): Make sure that hashing data is safe here."},"msg":"pr.opened"}
+{"level":30,"time":"2026-12-21T11:44:26.645Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","prNumber":1,"msg":"PR opened"}
+$ tsx apps/crew/src/main.ts resume --demo --until-empty
+Continuing night 2026-12-21-1714
+{"level":30,"time":"2026-12-21T11:44:31.535Z","nightId":"2026-12-21-1714","event":"night.continued","data":{"budgetUsd":1,"hours":7,"maxItems":0,"maxPrsPerHour":4},"msg":"night.continued"}
+{"level":30,"time":"2026-12-21T11:44:31.538Z","nightId":"2026-12-21-1714","event":"debt.measured","data":{"debt":30},"msg":"debt.measured"}
+{"level":30,"time":"2026-12-21T11:44:31.542Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","attempt":0,"phase":"after_superstep","msg":"Resuming from checkpoint"}
+(node:500944) [OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT] Warning: tool calls re-run on resume: no durable tool journal. Set up a tool journal, or move effects after the last workflowInterrupt() call; see https://docs.futureagi.com/docs/omega/orchestration/workflows-execution#pause-inside-a-tool-step
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"level":30,"time":"2026-12-21T11:44:39.565Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","result":"OK","msg":"Quality gate result"}
+{"level":30,"time":"2026-12-21T11:44:39.614Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","prNumber":1,"result":"merged","msg":"PR merged"}
+{"level":30,"time":"2026-12-21T11:44:39.621Z","nightId":"2026-12-21-1714","issueKey":"DEMO-1","fromSuperstep":6,"nextNodeIds":["prepare","fix","verify","review","decide_review","open_pr","gate","merge","final"],"msg":"resumed"}
+{"level":30,"time":"2026-12-21T11:44:39.631Z","nightId":"2026-12-21-1714","event":"item.merged","workItemId":1,"data":{"issueKey":"DEMO-1","prNumber":1},"msg":"item.merged"}
+{"level":30,"time":"2026-12-21T11:44:39.683Z","nightId":"2026-12-21-1714","event":"baseline","data":{"ok":true},"msg":"baseline"}
+{"level":30,"time":"2026-12-21T11:44:39.688Z","nightId":"2026-12-21-1714","found":3,"eligible":0,"queued":0,"msg":"scout completed"}
+{"level":30,"time":"2026-12-21T11:44:39.692Z","nightId":"2026-12-21-1714","event":"night.finished","data":{"nightId":"2026-12-21-1714","merged":1,"parked":0,"failed":0,"requeued":0,"reverted":0,"costUsd":0.0035,"debtBefore":30,"debtAfter":20,"stoppedBy":"max_items"},"msg":"night.finished"}
+{
+  "nightId": "2026-12-21-1714",
+  "merged": 1,
+  "parked": 0,
+  "failed": 0,
+  "requeued": 0,
+  "reverted": 0,
+  "costUsd": 0.0035,
+  "debtBefore": 30,
+  "debtAfter": 20,
+  "stoppedBy": "max_items"
+}
+$ tsx apps/crew/src/main.ts run --demo --max-items 3 --until-empty
+{"level":30,"time":"2026-12-21T11:44:41.797Z","nightId":"2026-12-21-1714-2","event":"night.started","data":{"budgetUsd":1,"hours":7,"maxItems":3,"maxPrsPerHour":4},"msg":"night.started"}
+{"level":30,"time":"2026-12-21T11:44:41.800Z","nightId":"2026-12-21-1714-2","event":"debt.measured","data":{"debt":20},"msg":"debt.measured"}
+{"level":30,"time":"2026-12-21T11:44:41.848Z","nightId":"2026-12-21-1714-2","event":"baseline","data":{"ok":true},"msg":"baseline"}
+{"level":30,"time":"2026-12-21T11:44:41.853Z","nightId":"2026-12-21-1714-2","found":3,"eligible":0,"queued":0,"msg":"scout completed"}
+{"level":30,"time":"2026-12-21T11:44:41.861Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-2","attempt":0,"msg":"Starting fresh run"}
+(node:501681) [OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT] Warning: tool calls re-run on resume: no durable tool journal. Set up a tool journal, or move effects after the last workflowInterrupt() call; see https://docs.futureagi.com/docs/omega/orchestration/workflows-execution#pause-inside-a-tool-step
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"level":30,"time":"2026-12-21T11:44:41.898Z","nightId":"2026-12-21-1714-2","worktree":"/home/ankith/nightshift/moonlighter/.demo/worktrees/DEMO-2","issueKey":"DEMO-2","msg":"Worktree prepared"}
+{"level":30,"time":"2026-12-21T11:44:41.942Z","nightId":"2026-12-21-1714-2","event":"tirion.finished","workItemId":2,"data":{"issueKey":"DEMO-2","status":"done","costUsd":0.0035,"inputTokens":1234,"outputTokens":567},"msg":"tirion.finished"}
+{"level":30,"time":"2026-12-21T11:44:41.956Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-2","attempt":1,"sha":"52cfa37165942ce4c68a9341c025069b2fc9b8c4","msg":"Fix committed"}
+{"level":30,"time":"2026-12-21T11:44:42.009Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-2","msg":"Verification passed"}
+{"level":30,"time":"2026-12-21T11:44:42.046Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-2","verdict":"approve","msg":"Review decoded"}
+{"level":30,"time":"2026-12-21T11:44:42.072Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-2","branch":"night/DEMO-2","msg":"Branch pushed"}
+{"level":30,"time":"2026-12-21T11:44:42.075Z","nightId":"2026-12-21-1714-2","event":"pr.opened","data":{"prNumber":2,"branch":"night/DEMO-2","title":"fix(python:S4790): Make sure that hashing data is safe here."},"msg":"pr.opened"}
+{"level":30,"time":"2026-12-21T11:44:42.077Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-2","prNumber":2,"msg":"PR opened"}
+{"level":30,"time":"2026-12-21T11:44:50.088Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-2","result":"OK","msg":"Quality gate result"}
+{"level":30,"time":"2026-12-21T11:44:50.153Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-2","prNumber":2,"result":"merged","msg":"PR merged"}
+{"level":30,"time":"2026-12-21T11:44:50.169Z","nightId":"2026-12-21-1714-2","event":"item.merged","workItemId":2,"data":{"issueKey":"DEMO-2","prNumber":2},"msg":"item.merged"}
+{"level":30,"time":"2026-12-21T11:44:50.216Z","nightId":"2026-12-21-1714-2","event":"postmerge","data":{"issueKey":"DEMO-2","result":"ok"},"msg":"postmerge"}
+{"level":30,"time":"2026-12-21T11:44:50.219Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-3","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":"2026-12-21T11:44:50.243Z","nightId":"2026-12-21-1714-2","worktree":"/home/ankith/nightshift/moonlighter/.demo/worktrees/DEMO-3","issueKey":"DEMO-3","msg":"Worktree prepared"}
+{"level":30,"time":"2026-12-21T11:44:50.283Z","nightId":"2026-12-21-1714-2","event":"tirion.finished","workItemId":3,"data":{"issueKey":"DEMO-3","status":"done","costUsd":0.0035,"inputTokens":1234,"outputTokens":567},"msg":"tirion.finished"}
+{"level":30,"time":"2026-12-21T11:44:50.296Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-3","attempt":1,"sha":"c827bfb1893cddaf0295558012b2faac716f671c","msg":"Fix committed"}
+{"level":30,"time":"2026-12-21T11:44:50.348Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-3","msg":"Verification passed"}
+{"level":30,"time":"2026-12-21T11:44:50.356Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-3","verdict":"approve","msg":"Review decoded"}
+{"level":30,"time":"2026-12-21T11:44:50.375Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-3","branch":"night/DEMO-3","msg":"Branch pushed"}
+{"level":30,"time":"2026-12-21T11:44:50.377Z","nightId":"2026-12-21-1714-2","event":"pr.opened","data":{"prNumber":3,"branch":"night/DEMO-3","title":"fix(python:S4790): Make sure that hashing data is safe here."},"msg":"pr.opened"}
+{"level":30,"time":"2026-12-21T11:44:50.379Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-3","prNumber":3,"msg":"PR opened"}
+{"level":30,"time":"2026-12-21T11:44:50.381Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-3","result":"OK","msg":"Quality gate result"}
+{"level":30,"time":"2026-12-21T11:44:50.420Z","nightId":"2026-12-21-1714-2","issueKey":"DEMO-3","prNumber":3,"result":"merged","msg":"PR merged"}
+{"level":30,"time":"2026-12-21T11:44:50.435Z","nightId":"2026-12-21-1714-2","event":"item.merged","workItemId":3,"data":{"issueKey":"DEMO-3","prNumber":3},"msg":"item.merged"}
+{"level":30,"time":"2026-12-21T11:44:50.482Z","nightId":"2026-12-21-1714-2","event":"postmerge","data":{"issueKey":"DEMO-3","result":"ok"},"msg":"postmerge"}
+{"level":30,"time":"2026-12-21T11:44:50.485Z","nightId":"2026-12-21-1714-2","found":3,"eligible":0,"queued":0,"msg":"scout completed"}
+{"level":30,"time":"2026-12-21T11:44:50.488Z","nightId":"2026-12-21-1714-2","event":"night.finished","data":{"nightId":"2026-12-21-1714-2","merged":2,"parked":0,"failed":0,"requeued":0,"reverted":0,"costUsd":0.007,"debtBefore":20,"debtAfter":0,"stoppedBy":"done"},"msg":"night.finished"}
+{
+  "nightId": "2026-12-21-1714-2",
+  "merged": 2,
+  "parked": 0,
+  "failed": 0,
+  "requeued": 0,
+  "reverted": 0,
+  "costUsd": 0.007,
+  "debtBefore": 20,
+  "debtAfter": 0,
+  "stoppedBy": "done"
+}
