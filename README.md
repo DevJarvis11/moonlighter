@@ -1,67 +1,299 @@
 # Moonlighter
 
-Moonlighter is an overnight crew of AI agents that pays down SonarQube tech debt in a Python repository while you sleep. Every code change is written by **Tirion**, the crew runs on **Omega**, and nothing is merged until the **SonarQube** quality gate passes on the pull request.
+**An overnight crew of AI agents that pays down SonarQube tech debt while your team sleeps.**
 
-Built for the WeMakeDevs **Night Shift** hackathon (17–23 December 2026). The crew works on a fork of [streamlink](https://github.com/streamlink/streamlink): [DevJarvis11/streamlink](https://github.com/DevJarvis11/streamlink).
+Moonlighter runs on [Omega](https://github.com/future-agi/omega). Every code change it makes is written by **Tirion**, and nothing is merged until the **SonarQube** quality gate passes on the pull request. In the morning you get small, reviewed, merged PRs and a short report of what happened overnight.
 
-## How a night works
+Built for the WeMakeDevs **Night Shift** hackathon (17–23 December 2026). The crew works on a fork of [streamlink](https://github.com/streamlink/streamlink) (BSD-2, about 7,400 tests): [DevJarvis11/streamlink](https://github.com/DevJarvis11/streamlink).
 
-1. **Scout** reads the open SonarQube issues for the target repo and queues the ones the crew may fix. It only takes issues whose rule is on the allowlist and whose file has no open PR, and it skips forbidden paths such as CI config, lockfiles and secrets.
-2. **Fixer** opens a fresh git worktree on branch `night/<issueKey>` and runs Tirion headless with a prompt that names the exact issue (rule, file, line, message) plus a fix recipe for that rule.
-3. **Verify** rejects the change if it's empty, too large, touches a forbidden path, adds a suppression comment, misses the target file or removes a `yield`. Then it runs the tests.
-4. **Reviewer**, an Omega agent, reads the diff with 25 lines of context and rejects anything that changes behaviour. If its answer can't be parsed, the change is rejected.
-5. **Gatekeeper** pushes the branch, opens the PR, and waits for SonarQube to analyse that exact commit. If the gate passes, it squash-merges. If the gate fails, the gate's findings go back to Tirion for another attempt (3 at most). After that the issue is parked with the `needs-human` label.
-6. **Post-merge check** runs the full test suite on the main branch after every merge. If the tests fail, the crew opens a revert PR and records an incident.
-7. **Night Editor**, an Omega agent, writes the Morning Report: what was merged, what needs you, what went wrong, and what it cost.
+---
 
-Each issue runs as one Omega workflow:
+## Contents
+
+- [Why](#why)
+- [What it does](#what-it-does)
+- [Architecture](#architecture)
+- [The agents](#the-agents)
+- [Crash safety: pull the plug](#crash-safety-pull-the-plug)
+- [Safeguards](#safeguards)
+- [How Omega, Tirion and SonarQube work together](#how-omega-tirion-and-sonarqube-work-together)
+- [Tech stack](#tech-stack)
+- [Repository layout](#repository-layout)
+- [Getting started](#getting-started)
+- [Pull-the-plug demo (no API keys)](#pull-the-plug-demo-no-api-keys)
+- [Configuration](#configuration)
+- [Results so far](#results-so-far)
+- [Development](#development)
+- [Limitations](#limitations)
+- [Other AI tools used](#other-ai-tools-used)
+- [License](#license)
+
+---
+
+## Why
+
+Every codebase collects small static-analysis findings: a hash call that should say it isn't for security, a name that clashes with a constant, a test that compares a value with itself. Each one takes a few minutes to fix, so nobody prioritises them, and they pile up into debt that SonarQube reports every day.
+
+That makes them a good job for a night shift:
+
+- **Small and well-defined.** Each issue names a rule, a file and a line.
+- **Verifiable.** Tests and SonarQube's own quality gate say whether a fix worked.
+- **Boring for humans** but cheap for a model: about **$0.09 per fix** with the model we chose.
+
+The hard part isn't writing the fix. It's making a crew a team would actually leave running unattended: one that never pushes to main, never merges a change that fails the gate, survives a crash halfway through a job, stays within budget, and tells you honestly what went wrong. Most of Moonlighter is that part.
+
+## What it does
+
+Each night, Moonlighter:
+
+1. Reads the open SonarQube issues for the target repository.
+2. Picks the ones it is allowed to fix: allowlisted rules, small effort, not in a forbidden path, no PR already open on that file.
+3. For each issue, has Tirion make the smallest correct change, checks it, has a reviewer agent read it, opens a PR and waits for SonarQube.
+4. Squash-merges only when the PR's quality gate is **OK**. Otherwise it sends the gate's findings back to Tirion (up to 3 attempts in total) and then parks the issue for a human.
+5. Runs the full test suite on the main branch after every merge, and opens a revert PR if anything broke.
+6. Writes a Morning Report: what merged, how much debt went away, what needs you, what went wrong, and what it cost.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Night["Night loop (pnpm crew run)"]
+        direction TB
+        S[Scout] --> Q[(Postgres queue<br/>work_items)]
+        Q --> W
+        subgraph W["Omega workflow: fix-issue (one per issue)"]
+            direction LR
+            P[prepare<br/>worktree + env] --> F[fix<br/>Tirion headless]
+            F --> V[verify<br/>diff guard + tests]
+            V --> R[review<br/>Omega agent]
+            R --> O[open PR]
+            O --> G[SonarQube<br/>PR gate]
+            G -->|OK| M[squash-merge]
+            G -->|ERROR| RQ[requeue with<br/>gate feedback]
+            V -->|fail| PK[park]
+            R -->|reject| PK
+        end
+        M --> PM[post-merge tests<br/>revert on failure]
+        PM --> E[Night Editor<br/>Morning Report]
+    end
+
+    SQ[(SonarQube Cloud)] -.issues, gate.-> S
+    SQ -.-> G
+    GH[(GitHub fork)] -.PRs, merge.-> O
+    GH -.-> M
+    T[Tirion] -.edits code.-> F
+    B[(GLM 5 on AWS Bedrock)] -.model.-> T
+    B -.model.-> R
+    DB[(Postgres<br/>checkpoints, events)] -.every step.-> W
+```
+
+**Data and control flow**
+
+- The **night loop** (`apps/crew/src/night.ts`) is a long-running process. It resumes any interrupted work first, then scouts, then processes the queue one issue at a time. Between items it checks the stop conditions and writes a heartbeat every few minutes.
+- Each issue runs as one **Omega workflow** (`apps/crew/src/workflows/fix-issue.ts`), a graph of tool steps and one agent step, with conditional and fallback edges for the park and requeue paths.
+- **Postgres** holds the queue, a checkpoint for every workflow step, and an event log. The event log is also written as JSON lines to `runs/<night>.jsonl`.
+- **Tirion** is run as a subprocess, headless, inside a dedicated git worktree for the issue.
+
+## The agents
+
+| Agent | Kind | What it does |
+|---|---|---|
+| **Scout** | Code + SonarQube API | Pages through open issues, keeps the allowlisted ones, ranks them by effort and queues them. Skips files that already have an open PR. |
+| **Fixer** | Tirion (headless) | Gets a prompt naming the exact issue (rule, file, line, message), a fix recipe for that rule, and, on a retry, the quality gate's findings. Runs only the related tests. |
+| **Verifier** | Code | Rejects an empty diff, too many files or lines, forbidden paths, suppression comments (`# noqa`, `NOSONAR`), a diff that misses the target file, and removed `yield` statements. Then runs the tests. |
+| **Reviewer** | Omega agent (GLM 5) | Reads the diff with 25 lines of context and approves only behaviour-preserving changes. It has no tools and fails closed: an unreadable answer counts as a rejection. |
+| **Gatekeeper** | Code + GitHub + SonarQube | Pushes `night/<issueKey>`, opens the PR (idempotently), waits until SonarQube has analysed **that exact commit**, then merges on OK or requeues on ERROR. |
+| **Post-merge check** | Code | Runs the full test suite on the updated main branch. On failure it reverts the squash commit through a revert PR labelled `needs-human`. It never reverts when the night started with failing tests. |
+| **Night Editor** | Omega agent (GLM 5) | Writes the Morning Report's headline and lessons from the night's facts. It never invents numbers and falls back to a fixed template if the model fails. |
+
+## Crash safety: pull the plug
+
+The hackathon's test is: *"stop it in the middle of a job, start it again, and it carries on from where it stopped."*
+
+- **Write-through checkpoints.** Omega emits a checkpoint after every workflow superstep and awaits our handler, which writes it to Postgres before the next step starts. A `kill -9` loses at most the step that was running.
+- **Resume, don't restart.** On start, the crew finds items still `in_progress` and resumes each one from its latest checkpoint, provided it belongs to the same attempt and isn't already finished.
+- **Idempotent side effects.** Omega re-runs a tool step that was interrupted, so every side effect checks first: the worktree is reused, an existing PR for the branch is found rather than duplicated, and a merged PR reports `already_merged`.
+- **The night continues.** A restart continues the same night rather than starting a new one, so the budget and the run log carry over.
+
+`pnpm demo:pull-the-plug` proves it: it kills the crew with `kill -9` while it waits for the quality gate, restarts it, and checks that the job resumed from the same step without opening a duplicate PR.
+
+## Safeguards
+
+Before writing any code, we gave the same 5 real streamlink issues to 8 models. **Every model made at least one silent bad fix that still passed the tests**, for example:
+
+- swapping md5 for sha256, which breaks a plugin whose server expects md5
+- deleting a `yield`, which turns a generator into a normal function
+- using Python 3.11-only regex syntax in a project that supports 3.10
+- reporting success without changing anything
+
+So the crew is built to distrust its own fixes:
+
+| Safeguard | Where |
+|---|---|
+| Rule allowlist: only rules we have a reliable recipe for are fixed automatically | `moonlighter.config.yaml` → `rules.allow` |
+| Per-rule fix recipes in the prompt (e.g. S4790 → add `usedforsecurity=False`, never change the algorithm) | `rules.playbooks` |
+| Diff guard: size limits, forbidden paths, no suppression comments, no removed `yield`, no empty diff | `apps/crew/src/core/guards.ts` |
+| Independent reviewer agent that fails closed | `apps/crew/src/agents/reviewer.ts` |
+| SonarQube PR quality gate, read for the exact commit pushed | `apps/crew/src/integrations/sonar.ts` |
+| GitHub branch protection requiring the SonarQube check, enforced for admins too | fork settings |
+| Post-merge full test run with automatic revert | `apps/crew/src/core/postmerge.ts` |
+| Nightly $ cap through an Omega spend ledger | `apps/crew/src/core/budget.ts` |
+| At most 3 files and 40 lines per PR, at most 4 PRs an hour | `limits` |
+| `STOP` file kill switch, maximum hours, maximum items | `apps/crew/src/night.ts` |
+| Pushes only `night/*` branches, with a GitHub token scoped to the fork alone | `apps/crew/src/integrations/git.ts` |
+| Secrets are never passed to Tirion and are redacted from logs | `tirion.ts`, `logger.ts` |
+
+## How Omega, Tirion and SonarQube work together
+
+- **Omega** is the crew's runtime:
+  - each issue is a `defineWorkflow` graph run by `AgentWorkflowRunner`, with branch and fallback edges
+  - workflow checkpoints are persisted through `onEvent`, and resumed with `runner.resume`
+  - the reviewer and the Night Editor are Omega agents
+  - the nightly budget is a shared `createSpendBudgetLedger` bound to the model with `createSpendBudgetedModelProvider`, and carried over a restart with `initialSpend`
+- **Tirion** writes every code change, run headless as `--format result-json --prompt-permission-mode fail-on-ask`. Its exit status, final text, token use and cost are parsed and recorded. It also wrote this repository: every line of application code in `apps/` and `packages/` came from Tirion.
+- **SonarQube** decides:
+  - its issues are the crew's work queue
+  - its PR quality gate decides every merge
+  - its findings on a failed gate are fed back into Tirion's next attempt
+  - its debt measure is the night's headline number
+
+  This repository is also analysed by SonarQube Cloud in CI, with coverage.
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Language | TypeScript (strict), Node ≥ 22.18 |
+| Monorepo | pnpm workspaces + Turborepo |
+| Agent framework | Omega 1.5.0 (`@future-agi/omega-core`): workflows, agents, spend ledger |
+| Coding agent | Tirion 0.5 (headless) |
+| Model | GLM 5 (`zai.glm-5`) on AWS Bedrock (Mantle, OpenAI-compatible endpoint, `ap-south-1`), for both Omega and Tirion |
+| Database | PostgreSQL 17 (Docker Compose) with Drizzle ORM and drizzle-kit migrations |
+| Validation | Zod (config, environment, model output) |
+| Logging | Pino JSON logs, mirrored to `runs/*.jsonl` |
+| HTTP | undici with a shared keep-alive agent and timeouts |
+| Tests | Vitest with coverage; database tests run against the Compose Postgres |
+| CI | GitHub Actions: lint, typecheck, tests with coverage, SonarQube Cloud scan |
+| Target repo | streamlink: Python 3.12, uv, pytest |
+
+### Why these choices
+
+- **GLM 5** came out best in a bake-off of 8 Bedrock models on 5 real issues. It produced the most correct fixes and was the only one to solve the two tricky ones without breaking behaviour, at about $0.09 per fix ($1.20 / $3.84 per million tokens).
+- **No Redis, BullMQ or Temporal.** Omega's own durable workflows and checkpoints do that job, and a second queue would hide what Omega is doing.
+- **Postgres** keeps the queue, checkpoints and events in one transactional store, which makes resume after a crash straightforward.
+
+## Repository layout
 
 ```
-prepare → fix (Tirion) → verify → review → open PR → SonarQube gate → merge
-                │           │         │                     │
-                └───────────┴─────────┴──── park ◄──────────┴── requeue with gate feedback
+moonlighter/
+├─ apps/crew/src/
+│  ├─ main.ts              CLI: run, resume, scout, report
+│  ├─ night.ts             the night loop: stop conditions, budget, rate limit, heartbeats
+│  ├─ demo.ts              keyless demo: local git origin, fake GitHub/SonarQube/Tirion
+│  ├─ agents/              scout, reviewer (Omega agent), night editor (Omega agent)
+│  ├─ workflows/           fix-issue Omega workflow, its tools, runner with resume
+│  ├─ integrations/        sonar, github, git, tirion, model, http
+│  ├─ core/                diff guards, budget (Omega ledger), post-merge check, logger
+│  └─ report/              Morning Report data and rendering
+├─ packages/db/            Drizzle schema, migrations, queries
+├─ packages/shared/        Zod config schema and shared types
+├─ scripts/
+│  ├─ pull-the-plug.sh     the crash-and-resume demo
+│  └─ fake-tirion          deterministic Tirion stand-in for the demo
+├─ runs/                   run logs (JSON lines), one file per night
+├─ reports/                Morning Reports (HTML + Markdown)
+├─ docs/                   implementation plan, Omega reference notes
+├─ moonlighter.config.yaml target, rules, limits, model, polling
+└─ docker-compose.yml      Postgres 17
 ```
 
-## Why it is safe to leave running
+## Getting started
 
-- **It survives a crash.** Every workflow step is checkpointed to Postgres as it finishes. After a `kill -9` the crew resumes the same attempt from the last checkpoint, and every side effect checks before acting (existing branch, existing PR, already merged), so nothing is done twice.
-- **It has a budget.** One Omega spend ledger holds the nightly cap for the whole night, and Tirion's spend counts against it too. When the cap is reached, Omega refuses the next model call and the crew stops.
-- **It can be stopped.** Create a file named `STOP` in the repo root and the crew finishes the current step and stops.
-- **It never pushes to main.** It pushes only `night/*` branches, with a GitHub token scoped to the fork alone. Branch protection on the fork requires the SonarQube check.
-- **Changes stay small.** Each PR may touch at most 3 files and 40 lines, and the crew opens at most 4 PRs an hour.
-- **It knows its limits.** Rules where every model we tested made silent bad fixes (insecure HTTP, pseudo-random numbers, regex rewrites) are left for a human.
-
-## Run it
-
-Requirements: Docker, Node ≥ 22.18, pnpm, Python 3.12 with uv, and Tirion configured with a model.
+**Requirements:** Docker, Node ≥ 22.18, pnpm, Python 3.12 with [uv](https://docs.astral.sh/uv/), and Tirion configured with a model provider.
 
 ```bash
+git clone https://github.com/DevJarvis11/moonlighter.git
+cd moonlighter
 pnpm install
 docker compose up -d db
-cp .env.example .env        # fill in the Bedrock key, SONAR_TOKEN, GH_TOKEN
-pnpm crew scout --dry-run   # show what the crew would pick, changes nothing
-pnpm crew run --hours 7 --budget 10
-pnpm crew report            # writes reports/<night>.html and .md
+cp .env.example .env
 ```
 
-Run log: `runs/<night>.jsonl`.
+Fill in `.env`:
 
-### Pull-the-plug demo (no API keys needed)
+| Variable | What it is |
+|---|---|
+| `AWS_BEARER_TOKEN_BEDROCK` | Bedrock API key (used through the Mantle endpoint) |
+| `AWS_REGION` | `ap-south-1` |
+| `SONAR_TOKEN` | SonarQube Cloud token |
+| `GH_TOKEN` | Fine-grained GitHub token for the target fork only: Contents and Pull requests read/write |
+| `DATABASE_URL` | `postgres://moonlighter:moonlighter@localhost:54329/moonlighter` |
+
+Point `moonlighter.config.yaml` at your fork (`target.repoPath`, `owner`, `repo`, `sonarProjectKey`), then:
+
+```bash
+pnpm crew scout --dry-run                       # what the crew would pick; changes nothing
+pnpm crew run --hours 7 --budget 10             # a night: at most 7 hours and $10
+pnpm crew resume                                # continue after a crash
+pnpm crew report                                # write reports/<night>.html and .md
+touch STOP                                      # ask the crew to stop after the current step
+```
+
+## Pull-the-plug demo (no API keys)
 
 ```bash
 pnpm install
 pnpm demo:pull-the-plug
 ```
 
-This starts the crew against a local demo repository with fake GitHub, SonarQube and Tirion, kills it with `kill -9` while it waits for the quality gate, restarts it, and checks that it resumed from the same step without opening a duplicate PR.
+Needs Docker, Node ≥ 22.18, pnpm and python3, and **no API keys**. The demo:
 
-## Stack
+1. Creates a local git repository with three md5 findings, and runs the crew against it with a file-backed fake GitHub, a fake SonarQube and a deterministic fake Tirion. The reviewer is a scripted Omega model.
+2. Waits until the first job has opened its PR and is waiting for the quality gate, then sends `kill -9` to the whole process group.
+3. Restarts the crew and checks five things: the killed job finished as merged, its branch has exactly one PR, the log shows it resumed from the saved checkpoint, all three jobs merged, and the main branch has the three squash commits.
 
-TypeScript (strict) monorepo with pnpm and Turborepo · Omega 1.5.0 (workflows, agents, spend ledger) · Tirion (headless) · GLM 5 on AWS Bedrock · PostgreSQL 17 with Drizzle · Zod · Pino · Vitest · GitHub Actions with SonarQube Cloud.
+## Configuration
+
+`moonlighter.config.yaml` (validated with Zod at start-up):
+
+| Section | Key settings |
+|---|---|
+| `target` | repo path, owner/repo, base branch, SonarQube project, worktree root, `setupCommand` (`uv sync --frozen --group test`), `testCommand` |
+| `rules` | `allow`: rules fixed automatically (S4790, S5863, S1845, S1763); `playbooks`: a fix recipe per rule |
+| `limits` | 3 files and 40 lines per PR, 3 attempts, 30-minute effort ceiling, forbidden paths (CI config, lockfiles, `pyproject.toml`, env and secret files) |
+| `model` | provider id, Bedrock model name, endpoint, prices per million tokens (used by the Omega spend ledger) |
+| `tirion` | binary and timeout |
+| `polling` | SonarQube/GitHub poll interval (45 s) and gate timeout (20 min) |
+
+## Results so far
+
+- **Live trial on the fork (21 Dec):** 3 issues, **3 PRs merged** ([#1](https://github.com/DevJarvis11/streamlink/pull/1), [#2](https://github.com/DevJarvis11/streamlink/pull/2), [#3](https://github.com/DevJarvis11/streamlink/pull/3)). Each one passed the SonarQube gate and the full post-merge test run. Debt went from **675 to 655 minutes** for **$0.27** of model spend.
+- **The trials found real bugs, now fixed:** missing Python environments in fresh worktrees, a relative prompt path, failed jobs left in progress, and the reviewer's spend not being counted.
+- **Honest note:** PR #1 renamed a constructor keyword argument. No caller in the repository used it, so behaviour didn't change, but it was the wrong way to fix that rule. The S1845 recipe now forbids renaming parameters.
+
+Overnight runs and their Morning Reports are saved in `runs/` and `reports/`.
+
+## Development
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test             # Vitest; database tests use the Compose Postgres
+pnpm test:coverage    # lcov reports for SonarQube
+```
+
+CI (`.github/workflows/ci.yml`) runs lint, typecheck and the tests with coverage against a Postgres service, then the SonarQube Cloud scan. The quality gate is shown on [SonarQube Cloud](https://sonarcloud.io/project/overview?id=DevJarvis11_moonlighter).
+
+## Limitations
+
+- Only rules with a dependable recipe are fixed automatically. Riskier rules (regular-expression rewrites, insecure HTTP, pseudo-random numbers) are left for a human.
+- The free SonarQube Cloud plan analyses PRs only when they target the main branch, and offers no webhooks, so the crew polls.
+- Tirion's own SonarQube checks (Vortex) need a paid Sonar subscription and are not used. The crew enforces the PR quality gate itself.
+- The crew handles one issue at a time. That keeps PRs reviewable and within the hourly limit.
 
 ## Other AI tools used
 
-- **Claude Code** (Anthropic), using **Claude** models. It wrote the specs, the prompts given to Tirion, configuration and docs. It also reviewed Tirion's diffs, debugged, and ran tests and live checks. All application code was written by Tirion.
+- **Claude Code** (Anthropic), with **Claude** models. It wrote the implementation plan, the prompts given to Tirion, configuration (CI, SonarQube, Docker Compose, the crew config) and documentation. It also reviewed every Tirion change, debugged, and ran tests, trials and live checks. All application code was written by Tirion.
 
 ## License
 
