@@ -17,6 +17,17 @@ export function renderDashboardPage(): string {
       --rose: #E39AB0;
     }
 
+    /* No visible scrollbars */
+    html, body, * {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    *::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+      display: none;
+    }
+
     * {
       margin: 0;
       padding: 0;
@@ -26,11 +37,13 @@ export function renderDashboardPage(): string {
     body {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI Variable", system-ui, sans-serif;
       font-size: 15px;
+      line-height: 1.5;
       font-weight: 400;
       background-color: var(--black);
       color: var(--mist);
       min-height: 100vh;
-      padding: 24px 16px;
+      padding: 40px 40px;
+      overflow-x: hidden;
     }
 
     .mono, .file {
@@ -44,6 +57,12 @@ export function renderDashboardPage(): string {
     .container {
       max-width: 1120px;
       margin: 0 auto;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 20px 20px;
+      }
     }
 
     a {
@@ -65,7 +84,7 @@ export function renderDashboardPage(): string {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 24px;
+      margin-bottom: 48px;
       gap: 16px;
       flex-wrap: wrap;
     }
@@ -95,7 +114,7 @@ export function renderDashboardPage(): string {
     }
 
     .brand-subtitle {
-      font-size: 15px;
+      font-size: 13px;
       color: var(--dusk);
     }
 
@@ -138,7 +157,7 @@ export function renderDashboardPage(): string {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 24px;
+      margin-bottom: 48px;
       border-bottom: 1px solid rgba(238, 234, 248, 0.08);
     }
 
@@ -194,7 +213,7 @@ export function renderDashboardPage(): string {
       justify-content: space-between;
       align-items: flex-start;
       gap: 24px;
-      margin-bottom: 32px;
+      margin-bottom: 48px;
     }
 
     .hero-left {
@@ -206,7 +225,6 @@ export function renderDashboardPage(): string {
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-bottom: 8px;
     }
 
     .status-icon-dot {
@@ -238,8 +256,15 @@ export function renderDashboardPage(): string {
     }
 
     .hero-subline {
-      font-size: 15px;
+      font-size: 13px;
       color: var(--dusk);
+      margin-top: 8px;
+    }
+
+    .hero-lastnight {
+      font-size: 13px;
+      color: var(--dusk);
+      margin-top: 8px;
     }
 
     @media (max-width: 600px) {
@@ -251,33 +276,45 @@ export function renderDashboardPage(): string {
     /* Control panel */
     .control-panel {
       background: var(--graphite);
-      border-radius: 14px;
-      padding: 20px;
+      border: 1px solid rgba(238, 234, 248, 0.06);
+      border-radius: 16px;
+      padding: 24px;
       min-width: 280px;
       max-width: 320px;
     }
 
+    @media (max-width: 600px) {
+      .control-panel {
+        padding: 20px;
+      }
+    }
+
     .control-section-title {
-      font-size: 13px;
+      font-size: 15px;
       font-weight: 600;
-      color: var(--dusk);
-      margin-bottom: 12px;
+      color: var(--ghost);
+      margin-bottom: 16px;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
+    }
+
+    .control-section-title svg {
+      width: 16px;
+      height: 16px;
     }
 
     .control-inputs {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 12px;
+      gap: 16px;
+      margin-bottom: 16px;
     }
 
     .input-group {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 8px;
     }
 
     .input-group label {
@@ -291,14 +328,14 @@ export function renderDashboardPage(): string {
       font-size: 15px;
       background: var(--black);
       border: 1px solid rgba(238, 234, 248, 0.2);
-      border-radius: 8px;
+      border-radius: 10px;
       color: var(--mist);
       font-family: inherit;
     }
 
     .input-group input:focus {
       outline: 2px solid var(--ghost);
-      outline-offset: 1px;
+      outline-offset: 2px;
     }
 
     .control-buttons {
@@ -312,13 +349,14 @@ export function renderDashboardPage(): string {
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 10px 16px;
-      font-size: 15px;
+      height: 36px;
+      padding: 0 16px;
+      font-size: 14px;
       font-weight: 500;
-      border-radius: 8px;
+      border-radius: 999px;
       border: none;
       cursor: pointer;
-      transition: opacity 0.15s;
+      transition: background 0.15s;
     }
 
     .btn svg {
@@ -331,21 +369,38 @@ export function renderDashboardPage(): string {
       cursor: not-allowed;
     }
 
+    .btn:focus-visible {
+      outline: 2px solid var(--ghost);
+      outline-offset: 2px;
+    }
+
     .btn-primary {
       background: var(--ghost);
       color: var(--black);
     }
 
+    .btn-primary:hover:not(:disabled) {
+      background: rgba(185, 167, 245, 0.85);
+    }
+
     .btn-secondary {
       background: transparent;
-      border: 1px solid rgba(238, 234, 248, 0.3);
+      border: 1px solid rgba(238, 234, 248, 0.16);
       color: var(--mist);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(238, 234, 248, 0.06);
     }
 
     .btn-danger {
       background: transparent;
       border: 1px solid var(--rose);
       color: var(--rose);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(227, 154, 176, 0.1);
     }
 
     .btn-note {
@@ -355,7 +410,7 @@ export function renderDashboardPage(): string {
     }
 
     .control-status {
-      margin-top: 12px;
+      margin-top: 16px;
       font-size: 13px;
     }
 
@@ -370,12 +425,12 @@ export function renderDashboardPage(): string {
     .stop-note {
       font-size: 13px;
       color: var(--dusk);
-      margin-top: 4px;
+      margin-top: 8px;
     }
 
     /* Pipeline */
     .pipeline-section {
-      margin-bottom: 32px;
+      margin-bottom: 48px;
     }
 
     .section-label {
@@ -390,16 +445,16 @@ export function renderDashboardPage(): string {
       align-items: center;
       gap: 0;
       position: relative;
+      padding: 24px 0;
     }
 
     .pipeline-line {
       position: absolute;
-      top: 14px;
-      left: 12px;
-      right: 12px;
-      height: 2px;
-      background: var(--dusk);
-      opacity: 0.3;
+      top: calc(24px + 7px);
+      left: 7px;
+      right: 7px;
+      height: 1px;
+      background: rgba(238, 234, 248, 0.12);
     }
 
     .pipeline-stage {
@@ -412,21 +467,24 @@ export function renderDashboardPage(): string {
     }
 
     .stage-dot {
-      width: 28px;
-      height: 28px;
+      width: 14px;
+      height: 14px;
       border-radius: 50%;
       background: var(--black);
       border: 2px solid var(--dusk);
       display: flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 8px;
+      margin-bottom: 16px;
       transition: border-color 0.3s, background 0.3s;
     }
 
     .stage-dot.active {
+      width: 16px;
+      height: 16px;
       border-color: var(--ghost);
       background: var(--ghost);
+      box-shadow: 0 0 0 4px rgba(185, 167, 245, 0.2);
       animation: breathe 2.4s ease-in-out infinite;
     }
 
@@ -436,12 +494,12 @@ export function renderDashboardPage(): string {
     }
 
     @keyframes breathe {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(185, 167, 245, 0.4); }
-      50% { box-shadow: 0 0 0 6px rgba(185, 167, 245, 0.2); }
+      0%, 100% { box-shadow: 0 0 0 4px rgba(185, 167, 245, 0.2); }
+      50% { box-shadow: 0 0 0 8px rgba(185, 167, 245, 0.1); }
     }
 
     .stage-label {
-      font-size: 11px;
+      font-size: 12px;
       color: var(--dusk);
       text-align: center;
       transition: color 0.3s;
@@ -457,7 +515,7 @@ export function renderDashboardPage(): string {
 
     .packet-dot {
       position: absolute;
-      top: 12px;
+      top: calc(24px + 5px);
       width: 4px;
       height: 4px;
       border-radius: 50%;
@@ -504,7 +562,7 @@ export function renderDashboardPage(): string {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 24px;
-      margin-bottom: 32px;
+      margin-bottom: 48px;
     }
 
     @media (max-width: 900px) {
@@ -520,9 +578,16 @@ export function renderDashboardPage(): string {
     }
 
     .number-card {
-      padding: 16px;
-      background: rgba(22, 21, 28, 0.4);
-      border-radius: 12px;
+      padding: 24px;
+      background: var(--graphite);
+      border: 1px solid rgba(238, 234, 248, 0.06);
+      border-radius: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .number-card {
+        padding: 20px;
+      }
     }
 
     .number-label {
@@ -532,8 +597,9 @@ export function renderDashboardPage(): string {
     }
 
     .number-value {
-      font-size: 32px;
+      font-size: 34px;
       font-weight: 600;
+      letter-spacing: -0.02em;
       margin-bottom: 8px;
     }
 
@@ -542,7 +608,7 @@ export function renderDashboardPage(): string {
       background: rgba(238, 234, 248, 0.1);
       border-radius: 2px;
       overflow: hidden;
-      margin-bottom: 4px;
+      margin-bottom: 8px;
     }
 
     .number-bar-fill {
@@ -562,6 +628,7 @@ export function renderDashboardPage(): string {
       color: var(--dusk);
       text-align: center;
       margin-top: 8px;
+      margin-bottom: 48px;
     }
 
     /* Two columns */
@@ -569,7 +636,7 @@ export function renderDashboardPage(): string {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 32px;
-      margin-bottom: 32px;
+      margin-bottom: 48px;
     }
 
     @media (max-width: 900px) {
@@ -583,9 +650,16 @@ export function renderDashboardPage(): string {
     }
 
     .card {
-      background: rgba(22, 21, 28, 0.4);
-      border-radius: 12px;
-      padding: 16px;
+      background: var(--graphite);
+      border: 1px solid rgba(238, 234, 248, 0.06);
+      border-radius: 16px;
+      padding: 24px;
+    }
+
+    @media (max-width: 600px) {
+      .card {
+        padding: 20px;
+      }
     }
 
     .card-header {
@@ -598,7 +672,7 @@ export function renderDashboardPage(): string {
     .card-header svg {
       width: 16px;
       height: 16px;
-      color: var(--dusk);
+      color: var(--ghost);
     }
 
     .card-title {
@@ -610,11 +684,22 @@ export function renderDashboardPage(): string {
     .live-feed {
       max-height: 400px;
       overflow-y: auto;
+      -webkit-mask-image: linear-gradient(to bottom, black 85%, transparent);
+      mask-image: linear-gradient(to bottom, black 85%, transparent);
+    }
+
+    .feed-item.fade-in {
+      animation: fadeIn 400ms ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .feed-item {
       display: flex;
-      gap: 12px;
+      gap: 16px;
       padding: 8px 0;
       border-bottom: 1px solid rgba(238, 234, 248, 0.05);
     }
@@ -636,19 +721,10 @@ export function renderDashboardPage(): string {
       word-break: break-word;
     }
 
-    .feed-item.fade-in {
-      animation: fadeIn 400ms ease-out;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(-4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
     .empty-state {
       font-size: 13px;
       color: var(--dusk);
-      padding: 12px 0;
+      padding: 16px 0;
     }
 
     /* Up next */
@@ -661,10 +737,10 @@ export function renderDashboardPage(): string {
     .up-next-item {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 8px;
       padding: 8px;
       background: rgba(0, 0, 0, 0.2);
-      border-radius: 6px;
+      border-radius: 10px;
     }
 
     .up-next-file {
@@ -675,7 +751,7 @@ export function renderDashboardPage(): string {
     }
 
     .up-next-meta {
-      font-size: 12px;
+      font-size: 13px;
       color: var(--dusk);
     }
 
@@ -693,7 +769,7 @@ export function renderDashboardPage(): string {
       gap: 8px;
       padding: 8px;
       background: rgba(0, 0, 0, 0.2);
-      border-radius: 6px;
+      border-radius: 10px;
     }
 
     .pr-link {
@@ -734,7 +810,7 @@ export function renderDashboardPage(): string {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 32px;
-      margin-bottom: 32px;
+      margin-bottom: 48px;
     }
 
     @media (max-width: 900px) {
@@ -747,7 +823,7 @@ export function renderDashboardPage(): string {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 16px;
     }
 
     .log-path {
@@ -760,34 +836,34 @@ export function renderDashboardPage(): string {
     .log-path-text {
       font-family: ui-monospace, "SF Mono", Menlo, monospace;
       font-size: 13px;
-      word-break: break-all;
+      overflow-wrap: anywhere;
     }
 
     .copy-btn {
-      font-size: 12px;
-      padding: 4px 8px;
+      font-size: 13px;
+      padding: 6px 12px;
       background: transparent;
-      border: 1px solid rgba(238, 234, 248, 0.2);
-      border-radius: 4px;
+      border: 1px solid rgba(238, 234, 248, 0.16);
+      border-radius: 10px;
       color: var(--ghost);
       cursor: pointer;
     }
 
     .copy-btn:hover {
-      background: rgba(238, 234, 248, 0.1);
+      background: rgba(238, 234, 248, 0.06);
     }
 
     .log-meta {
-      font-size: 12px;
+      font-size: 13px;
       color: var(--dusk);
     }
 
     .hide-heartbeats {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       font-size: 13px;
-      margin-bottom: 12px;
+      margin-bottom: 16px;
     }
 
     .hide-heartbeats input {
@@ -796,11 +872,13 @@ export function renderDashboardPage(): string {
 
     .log-lines {
       background: rgba(0, 0, 0, 0.3);
-      border-radius: 6px;
+      border-radius: 10px;
       padding: 12px;
       max-height: 300px;
       overflow-y: auto;
       font-size: 12px;
+      -webkit-mask-image: linear-gradient(to bottom, black 85%, transparent);
+      mask-image: linear-gradient(to bottom, black 85%, transparent);
     }
 
     .log-line {
@@ -837,7 +915,7 @@ export function renderDashboardPage(): string {
     .proof-time {
       font-size: 13px;
       color: var(--dusk);
-      margin-bottom: 4px;
+      margin-bottom: 8px;
     }
 
     .proof-span {
@@ -848,7 +926,7 @@ export function renderDashboardPage(): string {
     .proof-gap {
       font-size: 13px;
       color: var(--dusk);
-      margin-bottom: 12px;
+      margin-bottom: 16px;
     }
 
     .proof-progress {
@@ -908,34 +986,65 @@ export function renderDashboardPage(): string {
     .check-reason {
       font-size: 13px;
       color: var(--dusk);
-      margin-top: 2px;
+      margin-top: 8px;
+    }
+
+    /* Outcomes card */
+    .outcomes-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .outcome-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .outcome-label {
+      font-size: 13px;
+      color: var(--dusk);
+    }
+
+    .outcome-value {
+      font-size: 15px;
+      color: var(--mist);
+      font-variant-numeric: tabular-nums;
     }
 
     .verify-box {
       background: rgba(0, 0, 0, 0.3);
-      border-radius: 6px;
+      border-radius: 10px;
       padding: 12px;
+      margin-bottom: 8px;
     }
 
     .verify-command {
       font-family: ui-monospace, "SF Mono", Menlo, monospace;
       font-size: 12px;
-      word-break: break-all;
+      overflow-wrap: anywhere;
       margin-bottom: 8px;
+    }
+
+    .verify-actions {
+      display: flex;
+      gap: 8px;
     }
 
     .recheck-btn, .back-btn {
       font-size: 13px;
       padding: 6px 12px;
       background: transparent;
-      border: 1px solid rgba(238, 234, 248, 0.2);
-      border-radius: 6px;
+      border: 1px solid rgba(238, 234, 248, 0.16);
+      border-radius: 10px;
       color: var(--ghost);
       cursor: pointer;
     }
 
     .recheck-btn:hover, .back-btn:hover {
-      background: rgba(238, 234, 248, 0.1);
+      background: rgba(238, 234, 248, 0.06);
     }
 
     /* History */
@@ -956,8 +1065,9 @@ export function renderDashboardPage(): string {
     }
 
     .merged-chart {
-      background: rgba(22, 21, 28, 0.4);
-      border-radius: 12px;
+      background: var(--graphite);
+      border: 1px solid rgba(238, 234, 248, 0.06);
+      border-radius: 16px;
       margin-bottom: 24px;
       display: block;
     }
@@ -968,8 +1078,9 @@ export function renderDashboardPage(): string {
       gap: 8px;
       height: 80px;
       padding: 16px;
-      background: rgba(22, 21, 28, 0.4);
-      border-radius: 12px;
+      background: var(--graphite);
+      border: 1px solid rgba(238, 234, 248, 0.06);
+      border-radius: 16px;
       margin-bottom: 24px;
     }
 
@@ -1008,7 +1119,7 @@ export function renderDashboardPage(): string {
     .nights-table {
       width: 100%;
       border-collapse: collapse;
-      margin-bottom: 24px;
+      margin-bottom: 48px;
     }
 
     .nights-table th {
@@ -1016,13 +1127,13 @@ export function renderDashboardPage(): string {
       font-size: 13px;
       font-weight: 600;
       color: var(--dusk);
-      padding: 8px;
+      padding: 16px 8px;
       border-bottom: 1px solid rgba(238, 234, 248, 0.1);
     }
 
     .nights-table td {
       font-size: 14px;
-      padding: 12px 8px;
+      padding: 16px 8px;
       border-bottom: 1px solid rgba(238, 234, 248, 0.05);
     }
 
@@ -1714,7 +1825,17 @@ export function renderDashboardPage(): string {
       const nightStatus = s.night?.status || "finished";
       const isRunning = nightStatus === "running" || nightStatus === "starting" || nightStatus === "stopping";
       
-      if (!isRunning && history?.nights) {
+      if (isRunning) {
+        // Show elapsed time while running
+        const elapsedMin = s.night.elapsedMin || 0;
+        const h = Math.floor(elapsedMin / 60);
+        const m = Math.round(elapsedMin % 60);
+        const elapsedStr = h > 0 ? h + " h " + m + " min" : m + " min";
+        const elapsedPct = s.night.hours > 0 ? Math.min(100, (elapsedMin / (s.night.hours * 60)) * 100) : 0;
+        html += '<div class="number-value tabular">' + elapsedStr + '</div>';
+        html += '<div class="number-bar"><div class="number-bar-fill" style="width: ' + elapsedPct + '%;"></div></div>';
+        html += '<div class="number-caption">of ' + s.night.hours + ' h</div>';
+      } else if (history?.nights) {
         // Find the matching night in history
         const historyNight = history.nights.find(n => n.id === s.night.id);
         const durationMin = historyNight?.durationMin;
@@ -1733,23 +1854,22 @@ export function renderDashboardPage(): string {
           html += '<div class="number-caption">no duration recorded</div>';
         }
       } else {
-        // Show elapsed time while running
-        const elapsedMin = s.night.elapsedMin || 0;
-        const h = Math.floor(elapsedMin / 60);
-        const m = Math.round(elapsedMin % 60);
-        const elapsedStr = h > 0 ? h + " h " + m + " min" : m + " min";
-        const elapsedPct = s.night.hours > 0 ? Math.min(100, (elapsedMin / (s.night.hours * 60)) * 100) : 0;
-        html += '<div class="number-value tabular">' + elapsedStr + '</div>';
-        html += '<div class="number-bar"><div class="number-bar-fill" style="width: ' + elapsedPct + '%;"></div></div>';
-        html += '<div class="number-caption">of ' + s.night.hours + ' h</div>';
+        // History not loaded yet - show dash
+        html += '<div class="number-value tabular">—</div>';
+        html += '<div class="number-bar"><div class="number-bar-fill" style="width: 0;"></div></div>';
+        html += '<div class="number-caption">fetching history</div>';
       }
       html += '</div>';
 
       // Outcomes
       html += '<div class="number-card">';
       html += '<div class="number-label">Outcomes</div>';
-      html += '<div class="number-value tabular" style="font-size: 18px;">';
-      html += s.counts.merged + ' merged · ' + s.counts.awaitingApproval + ' awaiting approval · ' + s.counts.parked + ' parked · ' + s.counts.failed + ' failed · ' + s.counts.queued + ' queued';
+      html += '<div class="outcomes-rows">';
+      html += '<div class="outcome-row"><span class="outcome-label">Merged</span><span class="outcome-value tabular">' + s.counts.merged + '</span></div>';
+      html += '<div class="outcome-row"><span class="outcome-label">Awaiting approval</span><span class="outcome-value tabular">' + s.counts.awaitingApproval + '</span></div>';
+      html += '<div class="outcome-row"><span class="outcome-label">Parked</span><span class="outcome-value tabular">' + s.counts.parked + '</span></div>';
+      html += '<div class="outcome-row"><span class="outcome-label">Failed</span><span class="outcome-value tabular">' + s.counts.failed + '</span></div>';
+      html += '<div class="outcome-row"><span class="outcome-label">Queued</span><span class="outcome-value tabular">' + s.counts.queued + '</span></div>';
       html += '</div>';
       html += '</div>';
 
@@ -1986,11 +2106,12 @@ export function renderDashboardPage(): string {
         if (data.command) {
           html += '<div class="verify-box">';
           html += '<div class="verify-command">' + escapeHtml(data.command) + '</div>';
+          html += '<div class="verify-actions">';
           html += '<button class="copy-btn" data-action="copy" data-copy="' + escapeHtml(data.command) + '">Copy</button>';
+          html += '<button class="recheck-btn" data-action="recheck">Re-check</button>';
+          html += '</div>';
           html += '</div>';
         }
-
-        html += '<button class="recheck-btn" data-action="recheck">Re-check</button>';
 
         if (viewingNightId) {
           html += ' <button class="back-btn" data-action="back">Back to current</button>';
@@ -2338,6 +2459,8 @@ export function renderDashboardPage(): string {
       startTimers();
       renderConnection();
       setupDelegatedClicks();
+      // Fetch history on page load for Live tab Time card
+      fetchHistory();
     }
 
     init();

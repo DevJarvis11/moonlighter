@@ -131,4 +131,18 @@ describe("renderDashboardPage", () => {
     expect(html).not.toContain("= explainerHtml");
     expect(html).not.toContain("= explainerCss");
   });
+
+  it("hides scrollbars with CSS", () => {
+    const html = renderDashboardPage();
+    expect(html).toContain("scrollbar-width: none");
+    expect(html).toContain("::-webkit-scrollbar");
+  });
+
+  it("fetches /api/history during initialisation", () => {
+    const html = renderDashboardPage();
+    // The init function calls fetchHistory() on page load
+    expect(html).toContain("function init()");
+    // Verify fetchHistory is called within init
+    expect(html).toMatch(/function init\([\s\S]*?fetchHistory\(\)/);
+  });
 });
