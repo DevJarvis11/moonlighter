@@ -1,0 +1,8 @@
+Report correctness fix. Edit only apps/crew/src/night.ts, apps/crew/src/night.test.ts, apps/crew/src/report/data.ts, apps/crew/src/report/data.test.ts, apps/crew/src/report/render.ts, apps/crew/src/report/render.test.ts. No network, no new dependencies, no cat -A / command substitution / inline interpreters (denied; they end your run). Do not commit.
+
+Claude Code rendered the report for night 2026-12-21-1126: that night parked 6 items and merged none, but the report shows 3 merged and nothing parked, because buildReportData classifies items by their CURRENT work_items.status (they were merged on a later night).
+1. night.ts processItem: after classifying, record one outcome event per processed item with the item id: "item.merged" (already exists, keep { issueKey, prNumber }), "item.parked" { issueKey, reason: parkReason }, "item.failed" { issueKey, reason }, "item.requeued" { issueKey, feedback: lastFeedback (first 300 chars) }. Test that each is recorded.
+2. data.ts buildReportData: classify each item by its LAST outcome event (item.merged / item.parked / item.failed / item.requeued) within THIS night's events, not by work_items.status. Items with no outcome event this night are not listed. The reason shown comes from the event data, falling back to work_items.parkReason. Tests: an item merged on a later night but parked tonight is listed as parked; an item requeued then merged tonight is merged.
+3. render.ts: when budgetUsd is 0 (unknown), show `$${cost} spent` with no "of $X budget" and no cost bar (html and md). Test it.
+
+Run `pnpm -w lint && pnpm -w typecheck && pnpm --filter @moonlighter/crew test` until all pass. Reply with the output.

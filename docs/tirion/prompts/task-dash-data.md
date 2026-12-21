@@ -1,0 +1,8 @@
+Three small Mission Control fixes Claude Code found on screenshots with real data. Edit only apps/crew/src/night.ts, apps/crew/src/night.test.ts, apps/crew/src/dashboard/state.ts, state.test.ts, page.ts, page.test.ts. No network, no new dependencies, no cat -A / command substitution / inline interpreters. Do not commit.
+
+1. Debt shows "Debt 0 to 0 minutes" (real night: 675 to 655). state.ts reads `data.debt` from night.started/night.finished, but night.finished stores `{ debtBefore, debtAfter }` and nothing stores the starting debt while running.
+   a. night.ts: right after `debtBefore = await sonar.debtMinutes()` succeeds (around line 348), record event "debt.measured" `{ debt: debtBefore }`.
+   b. state.ts: before = night.finished.debtBefore, else the first "debt.measured".debt, else 0. current = night.finished.debtAfter when present (and >= 0), else before minus the sum of effortMin of items with an "item.merged" event tonight (never below 0). Tests for: finished night (675/655), running night with debt.measured and two merged items (efforts 5 and 10 -> 660), no debt events (0/0).
+2. Spend shows "$0.00 of $0.00" although state.spend.usd is 0.268: page.ts must render `$${usd.toFixed(2)} spent` with an empty bar when budgetUsd is 0, and `$X of $Y` with the bar when budget > 0. Also: when debt.before is 0 render "Debt not measured yet" instead of "Debt 0 to 0 minutes".
+3. Mobile (390px wide) the PR table overflows the screen: wrap the table in a div with `overflow-x: auto`, and under 600px hide the Rule column (th and td) and let the file cell wrap (`word-break: break-all`).
+Update page tests for the new texts. Run `pnpm -w lint && pnpm -w typecheck && pnpm --filter @moonlighter/crew test` until all pass. Reply with the output.

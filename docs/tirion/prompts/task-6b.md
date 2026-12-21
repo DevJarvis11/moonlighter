@@ -1,0 +1,9 @@
+Finish Task 6 (Tirion runner) of docs/superpowers/plans/2026-12-18-phase-1-fix-loop.md. Edit only apps/crew/src/integrations/tirion.ts, tirion.test.ts and scripts/fake-tirion. Do NOT run pnpm install/add, docker, network or inline-code commands (node -e, python -c, or running scripts/fake-tirion directly), and do not read node_modules. Do not commit. (zod is now installed in @moonlighter/crew; Claude Code ran pnpm install.)
+
+Failures found by Claude Code:
+1. All runTirion tests get "bad_command" because the fake path is wrong: from apps/crew/src/integrations, `../../../scripts/fake-tirion` points at apps/scripts. Use `fileURLToPath(new URL("../../../../scripts/fake-tirion", import.meta.url))`.
+2. Claude Code ran the fake directly: edit mode prints final_text "Edited a.py" and `usage: { session: {} }`. Make edit/noop modes print `usage.session` with `input_tokens: 1234, output_tokens: 567, estimated_usd_micros: 3500` so the usage path is tested, and make the edit-mode assertion match the fake's real final_text (or change the fake's final_text to include "fixed").
+3. Typecheck: tirion.ts lines ~269, 311, 325: `string | number` assigned to number. The exit code from `close` is `number | null` and the signal is a string: keep them separate (`code: number | null`, `signal: NodeJS.Signals | null`) and map signal -> "cancelled".
+4. Lint: remove unused imports/vars; replace deprecated `.passthrough()` with `z.looseObject({...})` (Zod 4); wrap numbers in `String(n)` inside template literals.
+
+Then run `pnpm -w lint && pnpm -w typecheck && pnpm --filter @moonlighter/crew test` and fix failures without loosening strict mode or lint rules. Work autonomously in this one turn; do not stop to announce next steps; end your turn only when all three pass or you hit a blocker you cannot resolve (then name it). Reply with the files changed and the final output of the three commands.

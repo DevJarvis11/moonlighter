@@ -1,0 +1,7 @@
+Finish the Morning Report data layer. Edit only packages/db/src/queries.ts, packages/db/src/index.ts, packages/db/src/queries.test.ts, apps/crew/src/report/data.ts. Do NOT add dependencies or use the network (it is denied and ends your run); no cat -A, command substitution or inline interpreters. Do not commit.
+
+Claude Code's checks: typecheck fails `src/report/data.ts(3,20): Cannot find module 'drizzle-orm'` — the crew package must not import drizzle; all SQL lives in @moonlighter/db. Also data.ts selects items by `workItems.nightId`, which misses items queued on an earlier night but processed tonight.
+1. packages/db queries.ts: add and export `reportRows(db, nightId): Promise<{ night: typeof nights.$inferSelect | null; items: WorkItem[]; events: (typeof events.$inferSelect)[] }>` where items = the work_items whose id appears in any event of this night (`inArray(workItems.id, select distinct work_item_id from events where night_id = $1 and work_item_id is not null)`), events = all events of the night ordered by id, night = the nights row.
+2. data.ts: use `reportRows` only (no drizzle import), keep its current output shape.
+3. queries.test.ts (Claude Code runs it against Postgres; it must typecheck): "reportRows includes items processed tonight that were queued on an earlier night".
+Then run `pnpm -w lint && pnpm -w typecheck && pnpm --filter @moonlighter/crew test` and reply with the output.

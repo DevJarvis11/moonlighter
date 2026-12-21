@@ -1,0 +1,8 @@
+Small cleanup after Phase 2 part A. Edit only the files named. No pnpm install/network/inline-code commands, do not browse node_modules, do not re-read the plan. Do not commit.
+
+1. packages/db/src/queries.ts: delete the old unfiltered `nightSpendUsd` and rename `nightSpendUsdFiltered` to `nightSpendUsd`, and make it filter in SQL: `.where(and(eq(events.nightId, nightId), inArray(events.kind, ["tirion.finished", "omega.spend"])))` (import `and`, `inArray` from drizzle-orm). Update packages/db/src/index.ts exports and every use in apps/crew/src (night.ts NightQueries and calls, tests) to the single name `nightSpendUsd`.
+2. packages/db/src/queries.test.ts: add a describe "nightSpendUsd" with one test "sums only tirion.finished and omega.spend costs": record events tirion.finished {costUsd: 0.5}, omega.spend {costUsd: 0.25}, heartbeat {costUsd: 9}, night.finished {costUsd: 9}; expect 0.75. Follow the existing setup in that file (startNight etc.). You cannot run it (no Postgres); Claude Code will. It must typecheck.
+3. apps/crew/src/night.ts ~line 133: `cfg.model` is always defined, so remove the `useBudget` condition and always build the budget (prices are required config now). Fixes lint `no-unnecessary-condition`.
+4. apps/crew/src/night.test.ts: un-skip "tallies parked and requeued items by their stored status" and make it pass: inject a fake `scoutFn` (NightDeps.scoutFn) returning `{ found: 0, queued: 0 }` so no db calls are needed for scouting, and fake getItem to return the stored statuses (one "parked", one "queued"). Assert summary.parked === 1 and summary.requeued === 1, merged 0.
+
+Run `pnpm -w lint && pnpm -w typecheck && pnpm --filter @moonlighter/crew test` until all pass. Reply with the final output.

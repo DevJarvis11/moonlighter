@@ -1,0 +1,2 @@
+One-line fix in packages/db/src/queries.ts startNight (line ~102). No commands except the final check; do not commit.
+The retry loop produces `-1` for the second night (`suffix === 0 ? baseId : \`${baseId}-${String(suffix)}\``), but the spec and the test want `-2`, `-3`, ... Use `${baseId}-${String(suffix + 1)}` for suffix >= 1. Then run `pnpm -w lint && pnpm -w typecheck` and reply with the output.

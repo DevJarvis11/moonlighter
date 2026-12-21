@@ -1,0 +1,16 @@
+Make the SonarQube quality gate pass on moonlighter main, and polish the Morning Report design. Edit only apps/crew/src/report/data.ts, apps/crew/src/report/render.ts, apps/crew/src/report/*.test.ts, apps/crew/src/agents/editor.test.ts, apps/crew/src/demo.ts, apps/crew/src/demo.test.ts. No network, no new dependencies, no cat -A / command substitution / inline interpreters (denied; they end your run). Do not commit.
+
+SonarQube (Claude Code read it): gate ERROR only on new_coverage 67.2% < 80%. Uncovered new lines: report/data.ts 91 (0%), report/render.ts 35, agents/editor.ts 12. Also 1 vulnerability secrets:S6698 at apps/crew/src/demo.ts:16 "Make sure this PostgreSQL password gets changed and removed from the code" (the default demo DB URL literal).
+
+1. data.ts: split into a pure `export function buildReportData(rows: Awaited<ReturnType<typeof reportRows>>, cfg: Config): ReportData` (all mapping: merged/parked/failed items, prUrl, incidents, costUsd from "tirion.finished" + "omega.spend", budgetUsd/hours from "night.started"/"night.continued", tirionRuns, heartbeats, debt from "night.finished") and a thin `loadReportData(db, nightId, cfg)` that calls reportRows then buildReportData. Add data.test.ts covering every branch of buildReportData with in-memory rows (no db).
+2. render.test.ts: add cases that exercise the parked/failed ("Needs your coffee") rows with reasons, incidents in "What went wrong", lessons present/absent, budget 0 (no cost bar), debtBefore <= 0 (no debt bar), Markdown for each of those.
+3. editor.test.ts: cover the remaining branches of writeEditorial (agent throws -> fallback; empty lessons; think tags/fences stripped).
+4. demo.ts: no password literal in a URL. Build the default as `postgres://${user}:${password}@${host}:${port}/moonlighter_demo` from `process.env.PGUSER ?? "moonlighter"`, `process.env.PGPASSWORD ?? "moonlighter"`, host "localhost", port "54329" (DEMO_DATABASE_URL still overrides). Keep behaviour identical.
+5. Design polish in render.ts (owner's brief: minimal, Apple-like, ghost purple + black; keep all tokens and rules already there):
+   a. Masthead: one row, "The Night Shift Gazette" left (15px, weight 600, --mist) and the date right (15px, --dusk), flex with space-between; they currently run together as one string.
+   b. Debt bar: the track (--graphite) is the night's starting debt; the remaining debt is a dim fill (--ghost at 25% opacity) from the left with width debtAfter/debtBefore, and the paid-down part is a solid --ghost segment right after it with width (debtBefore-debtAfter)/debtBefore (minimum 2% when > 0). Caption below: `Debt fell from ${debtBefore} to ${debtAfter} minutes. ${n} fixes merged.` (no arrow).
+   c. Merged rows: first line is a flex row: file:line on the left in `ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace` 14px --mist, and the PR link "#N" right-aligned on the same line; second line the rule and message 13px --dusk. 20px between rows. Same layout for "Needs your coffee" rows (reason instead of message).
+   d. Cost bar: 2px track, --ghost fill = cost/budget (cap 100%), only when budget > 0.
+   Update render tests for the new caption text.
+
+Run `pnpm -w lint && pnpm -w typecheck && pnpm --filter @moonlighter/crew test` until all pass. Reply with the output.

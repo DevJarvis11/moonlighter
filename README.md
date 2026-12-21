@@ -1,5 +1,7 @@
 # Moonlighter
 
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=DevJarvis11_moonlighter&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=DevJarvis11_moonlighter) [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=DevJarvis11_moonlighter&metric=coverage)](https://sonarcloud.io/summary/new_code?id=DevJarvis11_moonlighter) [![CI](https://github.com/DevJarvis11/moonlighter/actions/workflows/ci.yml/badge.svg)](https://github.com/DevJarvis11/moonlighter/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-B9A7F5.svg)](LICENSE)
+
 **An overnight crew of AI agents that pays down SonarQube tech debt while your team sleeps.**
 
 Moonlighter runs on [Omega](https://github.com/future-agi/omega). Every code change it makes is written by **Tirion**, and nothing is merged until the **SonarQube** quality gate passes on the pull request. In the morning you get small, reviewed, merged PRs and a short report of what happened overnight.
@@ -248,6 +250,10 @@ touch STOP                                      # ask the crew to stop after the
 
 **Mission Control.** `pnpm crew dashboard` serves a read-only live view on `127.0.0.1:4646`: the job running now and the step it is on (for example "Waiting for SonarQube on goodgame.py"), debt and spend bars, the night's timeline, and the PR table. It reads the same Postgres tables the crew writes and streams updates with server-sent events, so it can be opened, closed or restarted during a night without touching the agents.
 
+| Morning Report | Mission Control |
+|---|---|
+| ![The Night Shift Gazette](docs/images/morning-report.png) | ![Mission Control](docs/images/mission-control.png) |
+
 ## Pull-the-plug demo (no API keys)
 
 ```bash
@@ -277,6 +283,9 @@ Needs Docker, Node ≥ 22.18, pnpm and python3, and **no API keys**. The demo:
 ## Results so far
 
 - **Live trial on the fork (21 Dec):** 3 issues, **3 PRs merged** ([#1](https://github.com/DevJarvis11/streamlink/pull/1), [#2](https://github.com/DevJarvis11/streamlink/pull/2), [#3](https://github.com/DevJarvis11/streamlink/pull/3)). Each one passed the SonarQube gate and the full post-merge test run. Debt went from **675 to 655 minutes** for **$0.27** of model spend.
+- **Quality gate passing on `main`** for this repository: 87.8% coverage, no bugs, no vulnerabilities, A ratings ([SonarQube Cloud](https://sonarcloud.io/summary/new_code?id=DevJarvis11_moonlighter)).
+- **Built with Tirion:** 56 headless Tirion runs on GLM 5 for $113.07 of model spend. The ledger of every run and every prompt is in [`docs/tirion/`](docs/tirion/).
+- **Pull-the-plug, keyless:** `pnpm demo:pull-the-plug` passes all five checks; the log of a run is in `runs/pull-the-plug-*.log`.
 - **The trials found real bugs, now fixed:** missing Python environments in fresh worktrees, a relative prompt path, failed jobs left in progress, and the reviewer's spend not being counted.
 - **Honest note:** PR #1 renamed a constructor keyword argument. No caller in the repository used it, so behaviour didn't change, but it was the wrong way to fix that rule. The S1845 recipe now forbids renaming parameters.
 

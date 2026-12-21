@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Night Shift Gazette - Monday, December 21</title>
+  <style>
+    :root {
+      --black: #000000;
+      --graphite: #16151C;
+      --ghost: #B9A7F5;
+      --mist: #EEEAF8;
+      --dusk: #8C87A0;
+      --rose: #E39AB0;
+      --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI Variable", system-ui, sans-serif;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: var(--font-family);
+      font-size: 15px;
+      font-weight: 400;
+      background: var(--black);
+      color: var(--mist);
+      line-height: 1.5;
+      padding: 40px 20px;
+    }
+    
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    
+    .masthead {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 32px;
+    }
+    
+    .masthead-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--mist);
+    }
+    
+    .masthead-date {
+      font-size: 15px;
+      color: var(--dusk);
+    }
+    
+    .headline {
+      font-size: 40px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--mist);
+      margin-bottom: 64px;
+      line-height: 1.2;
+    }
+    
+    .debt-section {
+      margin-bottom: 64px;
+    }
+    
+    .debt-bar-track {
+      width: 100%;
+      height: 6px;
+      background: var(--graphite);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      display: flex;
+    }
+    
+    .debt-bar-remaining {
+      height: 100%;
+      background: rgba(185, 167, 245, 0.25);
+      border-radius: 999px 0 0 999px;
+      width: 97.0%;
+    }
+    
+    .debt-bar-paid {
+      height: 100%;
+      background: var(--ghost);
+      border-radius: 0 999px 999px 0;
+      width: 3.0%;
+    }
+    
+    .debt-meta {
+      font-size: 15px;
+      color: var(--mist);
+      font-variant-numeric: tabular-nums;
+    }
+    
+    .section {
+      margin-bottom: 64px;
+    }
+    
+    .section-heading {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--mist);
+      margin-bottom: 24px;
+    }
+    
+    .item-list {
+      list-style: none;
+    }
+    
+    .item {
+      margin-bottom: 20px;
+    }
+    
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    
+    .item-location {
+      font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      color: var(--mist);
+      font-variant-numeric: tabular-nums;
+    }
+    
+    .item-rule-message {
+      font-size: 13px;
+      color: var(--dusk);
+      margin-top: 4px;
+    }
+    
+    .item-pr-link {
+      font-size: 14px;
+    }
+    
+    .item-pr-link a {
+      color: var(--ghost);
+      text-decoration: none;
+      font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+    }
+    
+    .item-pr-link a:hover {
+      text-decoration: underline;
+    }
+    
+    .item-pr-link a:focus-visible {
+      outline: 2px solid var(--ghost);
+      outline-offset: 2px;
+    }
+    
+    .item-reason {
+      font-size: 13px;
+      color: var(--dusk);
+      margin-top: 4px;
+    }
+    
+    .incident-item {
+      color: var(--rose);
+    }
+    
+    .incident-item .item-message {
+      font-size: 15px;
+    }
+    
+    .cost-section {
+      margin-bottom: 64px;
+    }
+    
+    .cost-bar-track {
+      width: 100%;
+      height: 2px;
+      background: var(--graphite);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 12px;
+    }
+    
+    .cost-bar-fill {
+      height: 100%;
+      background: var(--ghost);
+      border-radius: 999px;
+      width: 0.0%;
+    }
+    
+    .cost-text {
+      font-size: 15px;
+      color: var(--mist);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    
+    .cost-stats {
+      font-size: 13px;
+      color: var(--dusk);
+      margin-top: 8px;
+    }
+    
+    .lessons-list {
+      list-style: none;
+    }
+    
+    .lessons-list li {
+      margin-bottom: 12px;
+      font-size: 15px;
+      color: var(--mist);
+    }
+    
+    .empty-state {
+      font-size: 15px;
+      color: var(--dusk);
+    }
+    
+    .footer {
+      font-size: 13px;
+      color: var(--dusk);
+      margin-top: 100px;
+    }
+    
+    @media (max-width: 720px) {
+      body {
+        padding: 24px 20px;
+      }
+      
+      .headline {
+        font-size: 32px;
+      }
+    }
+    
+    @media (prefers-reduced-motion) {
+      * {
+        animation: none;
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="masthead">
+      <span class="masthead-title">The Night Shift Gazette</span>
+      <span class="masthead-date">Monday, December 21</span>
+    </div>
+    
+    <h1 class="headline">Merged 3 fixes, reduced debt by 20</h1>
+    
+    
+    <div class="debt-section">
+      <div class="debt-bar-track">
+        <div class="debt-bar-remaining"></div>
+        <div class="debt-bar-paid"></div>
+      </div>
+      <div class="debt-meta">
+        Debt fell from 675 to 655 minutes. 3 fixes merged.
+      </div>
+    </div>
+    
+    
+    
+    <div class="section">
+      <h2 class="section-heading">Merged</h2>
+      <ul class="item-list">
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/plugins/ustreamtv.py:159</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/1">#1</a></span>
+            </div>
+            <div class="item-rule-message">python:S1845: Rename field &quot;app_id&quot; to prevent any misunderstanding/clash with field &quot;APP_ID&quot; defined on line 74</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/plugins/goodgame.py:57</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/2">#2</a></span>
+            </div>
+            <div class="item-rule-message">python:S1845: Rename method &quot;_api_stream&quot; to prevent any misunderstanding/clash with field &quot;_API_STREAM&quot; defined on line 38</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/plugins/vinhlongtv.py:37</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/3">#3</a></span>
+            </div>
+            <div class="item-rule-message">python:S4790: Make sure that hashing data is safe here.</div>
+          </li>
+        
+      </ul>
+    </div>
+    
+    
+    <div class="section">
+      <h2 class="section-heading">Needs your coffee</h2>
+      
+        <div class="empty-state">Nothing needs you this morning.</div>
+      
+    </div>
+    
+    <div class="section">
+      <h2 class="section-heading">What went wrong</h2>
+      
+        <div class="empty-state">Nothing broke overnight.</div>
+      
+    </div>
+    
+    <div class="section cost-section">
+      <h2 class="section-heading">Cost</h2>
+      <div class="cost-text">$0.27 spent</div>
+      
+      <div class="cost-stats">3 Tirion runs; 0.1 hours run</div>
+    </div>
+    
+    
+    
+    <div class="footer">
+      Made overnight by Moonlighter. Every change by Tirion, every merge passed SonarQube.
+    </div>
+  </div>
+</body>
+</html>

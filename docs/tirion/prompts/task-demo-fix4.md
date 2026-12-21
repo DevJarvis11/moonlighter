@@ -1,0 +1,3 @@
+One fix in apps/crew/src/demo.ts (+ demo.test.ts). No commands except the final check; do not commit.
+createDemoConfig still inherits `target.setupCommand` (streamlink's `uv sync`) from the base config, so every demo item fails in prepare with "No `pyproject.toml` found". Build the demo target WITHOUT that key: destructure it away, e.g. `const { setupCommand: _ignored, ...baseTarget } = baseConfig.target;` then spread `baseTarget` (satisfy lint: if the unused var is flagged, use a small `omitSetup` helper). Add a demo.test.ts assertion: `createDemoConfig(root, cfgWithSetup).target.setupCommand` is undefined.
+Then run `pnpm -w lint && pnpm -w typecheck && pnpm --filter @moonlighter/crew test` and reply with the output.
