@@ -44,8 +44,14 @@ function formatDate(date: Date): string {
 
 function renderHtml(data: ReportData, editorial: Editorial): string {
   const dateStr = formatDate(new Date(data.startedAt));
-  const debtBarWidth = data.debtBefore > 0 ? (data.debtAfter / data.debtBefore) * 100 : 0;
-  const costBarWidth = data.budgetUsd > 0 ? (data.costUsd / data.budgetUsd) * 100 : 0;
+  // Debt bar: remaining debt (dim) + paid down (solid)
+  const debtRemainingWidth = data.debtBefore > 0 && data.debtAfter > 0
+    ? Math.max(2, (data.debtAfter / data.debtBefore) * 100)
+    : 0;
+  const debtPaidWidth = data.debtBefore > 0 && data.debtBefore > data.debtAfter
+    ? Math.max(2, ((data.debtBefore - data.debtAfter) / data.debtBefore) * 100)
+    : 0;
+  const costBarWidth = data.budgetUsd > 0 ? Math.min(100, (data.costUsd / data.budgetUsd) * 100) : 0;
   
   const needsCoffee = [...data.parked, ...data.failed];
   const mergedCount = data.merged.length;
@@ -88,10 +94,22 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
       margin: 0 auto;
     }
     
-    .date-line {
-      font-size: 13px;
+    .masthead {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 32px;
+    }
+    
+    .masthead-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--mist);
+    }
+    
+    .masthead-date {
+      font-size: 15px;
       color: var(--dusk);
-      margin-bottom: 24px;
     }
     
     .headline {
@@ -114,13 +132,21 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
       border-radius: 999px;
       overflow: hidden;
       margin-bottom: 12px;
+      display: flex;
     }
     
-    .debt-bar-fill {
+    .debt-bar-remaining {
+      height: 100%;
+      background: rgba(185, 167, 245, 0.25);
+      border-radius: 999px 0 0 999px;
+      width: ${debtRemainingWidth.toFixed(1)}%;
+    }
+    
+    .debt-bar-paid {
       height: 100%;
       background: var(--ghost);
-      border-radius: 999px;
-      width: ${debtBarWidth.toFixed(1)}%;
+      border-radius: 0 999px 999px 0;
+      width: ${debtPaidWidth.toFixed(1)}%;
     }
     
     .debt-meta {
@@ -145,11 +171,18 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
     }
     
     .item {
-      margin-bottom: 16px;
+      margin-bottom: 20px;
+    }
+    
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
     }
     
     .item-location {
-      font-size: 15px;
+      font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
       color: var(--mist);
       font-variant-numeric: tabular-nums;
     }
@@ -161,12 +194,13 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
     }
     
     .item-pr-link {
-      font-size: 15px;
+      font-size: 14px;
     }
     
     .item-pr-link a {
       color: var(--ghost);
       text-decoration: none;
+      font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
     }
     
     .item-pr-link a:hover {
@@ -266,17 +300,21 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
 </head>
 <body>
   <div class="container">
-    <div class="date-line">The Night Shift Gazette ${dateStr}</div>
+    <div class="masthead">
+      <span class="masthead-title">The Night Shift Gazette</span>
+      <span class="masthead-date">${dateStr}</span>
+    </div>
     
     <h1 class="headline">${escapeHtml(editorial.headline)}</h1>
     
     ${data.debtBefore > 0 ? `
     <div class="debt-section">
       <div class="debt-bar-track">
-        <div class="debt-bar-fill"></div>
+        ${debtRemainingWidth > 0 ? `<div class="debt-bar-remaining"></div>` : ""}
+        ${debtPaidWidth > 0 ? `<div class="debt-bar-paid"></div>` : ""}
       </div>
       <div class="debt-meta">
-        Debt ${String(data.debtBefore)} → ${String(data.debtAfter)} minutes and ${String(mergedCount)} fixes merged
+        Debt fell from ${String(data.debtBefore)} to ${String(data.debtAfter)} minutes. ${String(mergedCount)} fixes merged.
       </div>
     </div>
     ` : `
@@ -293,11 +331,13 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
       <ul class="item-list">
         ${data.merged.map(item => `
           <li class="item">
-            <div class="item-location">${escapeHtml(item.file)}:${String(item.line)}</div>
+            <div class="item-header">
+              <span class="item-location">${escapeHtml(item.file)}:${String(item.line)}</span>
+              ${item.prNumber ? `<span class="item-pr-link"><a href="${item.prUrl ?? ""}">#${String(item.prNumber)}</a></span>` : ""}
+            </div>
             <div class="item-rule-message">${escapeHtml(item.rule)}: ${escapeHtml(item.message)}</div>
-            ${item.prNumber ? `<div class="item-pr-link"><a href="${item.prUrl ?? ""}">#${String(item.prNumber)}</a></div>` : ''}
           </li>
-        `).join('')}
+        `).join("")}
       </ul>
     </div>
     ` : `
@@ -313,12 +353,14 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
         <ul class="item-list">
           ${needsCoffee.map(item => `
             <li class="item">
-              <div class="item-location">${escapeHtml(item.file)}:${String(item.line)}</div>
+              <div class="item-header">
+                <span class="item-location">${escapeHtml(item.file)}:${String(item.line)}</span>
+                ${item.prNumber ? `<span class="item-pr-link"><a href="${item.prUrl ?? ""}">#${String(item.prNumber)}</a></span>` : ""}
+              </div>
               <div class="item-rule-message">${escapeHtml(item.rule)}: ${escapeHtml(item.message)}</div>
-              ${item.prNumber ? `<div class="item-pr-link"><a href="${item.prUrl ?? ""}">#${String(item.prNumber)}</a></div>` : ''}
-              ${item.reason ? `<div class="item-reason">${escapeHtml(item.reason)}</div>` : ''}
+              ${item.reason ? `<div class="item-reason">${escapeHtml(item.reason)}</div>` : ""}
             </li>
-          `).join('')}
+          `).join("")}
         </ul>
       ` : `
         <div class="empty-state">Nothing needs you this morning.</div>
@@ -332,17 +374,19 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
           ${data.incidents.map(incident => `
             <li class="item incident-item">
               <div class="item-message">Post-merge failure on PR #${String(incident.prNumber)}</div>
-              ${incident.revertPr ? `<div class="item-pr-link"><a href="#">Revert PR #${String(incident.revertPr)}</a></div>` : ''}
+              ${incident.revertPr ? `<div class="item-pr-link"><a href="#">Revert PR #${String(incident.revertPr)}</a></div>` : ""}
             </li>
-          `).join('')}
+          `).join("")}
           ${data.failed.map(item => `
             <li class="item incident-item">
-              <div class="item-location">${escapeHtml(item.file)}:${String(item.line)}</div>
+              <div class="item-header">
+                <span class="item-location">${escapeHtml(item.file)}:${String(item.line)}</span>
+                ${item.prNumber ? `<span class="item-pr-link"><a href="${item.prUrl ?? ""}">#${String(item.prNumber)}</a></span>` : ""}
+              </div>
               <div class="item-rule-message">${escapeHtml(item.rule)}: ${escapeHtml(item.message)}</div>
-              ${item.prNumber ? `<div class="item-pr-link"><a href="${item.prUrl ?? ""}">#${String(item.prNumber)}</a></div>` : ''}
-              ${item.reason ? `<div class="item-reason">${escapeHtml(item.reason)}</div>` : ''}
+              ${item.reason ? `<div class="item-reason">${escapeHtml(item.reason)}</div>` : ""}
             </li>
-          `).join('')}
+          `).join("")}
         </ul>
       ` : `
         <div class="empty-state">Nothing broke overnight.</div>
@@ -351,10 +395,12 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
     
     <div class="section cost-section">
       <h2 class="section-heading">Cost</h2>
-      <div class="cost-text">$${data.costUsd.toFixed(2)} of $${data.budgetUsd.toFixed(2)} budget</div>
+      <div class="cost-text">${data.budgetUsd > 0 ? `$${data.costUsd.toFixed(2)} of $${data.budgetUsd.toFixed(2)} budget` : `$${data.costUsd.toFixed(2)} spent`}</div>
+      ${data.budgetUsd > 0 ? `
       <div class="cost-bar-track">
         <div class="cost-bar-fill"></div>
       </div>
+      ` : ""}
       <div class="cost-stats">${String(data.tirionRuns)} Tirion runs; ${data.hours.toFixed(1)} hours run</div>
     </div>
     
@@ -364,10 +410,10 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
       <ul class="lessons-list">
         ${editorial.lessons.map(lesson => `
           <li>${escapeHtml(lesson)}</li>
-        `).join('')}
+        `).join("")}
       </ul>
     </div>
-    ` : ''}
+    ` : ""}
     
     <div class="footer">
       Made overnight by Moonlighter. Every change by Tirion, every merge passed SonarQube.
@@ -386,7 +432,7 @@ function renderMd(data: ReportData, editorial: Editorial): string {
   md += `## ${editorial.headline}\n\n`;
   
   if (data.debtBefore > 0) {
-    md += `**Debt ${String(data.debtBefore)} → ${String(data.debtAfter)} minutes** (${String(mergedCount)} fixes merged)\n\n`;
+    md += `**Debt fell from ${String(data.debtBefore)} to ${String(data.debtAfter)} minutes.** ${String(mergedCount)} fixes merged.\n\n`;
   } else {
     md += `**${String(mergedCount)} fixes merged**\n\n`;
   }
@@ -394,7 +440,7 @@ function renderMd(data: ReportData, editorial: Editorial): string {
   md += `### Merged\n\n`;
   if (data.merged.length > 0) {
     for (const item of data.merged) {
-      const link = item.prNumber ? ` [#${String(item.prNumber)}](${item.prUrl ?? ""})` : '';
+      const link = item.prNumber ? ` [#${String(item.prNumber)}](${item.prUrl ?? ""})` : "";
       md += `- ${item.file}:${String(item.line)} — ${item.rule}: ${item.message}${link}\n`;
     }
     md += `\n`;
@@ -405,8 +451,8 @@ function renderMd(data: ReportData, editorial: Editorial): string {
   md += `### Needs your coffee\n\n`;
   if (needsCoffee.length > 0) {
     for (const item of needsCoffee) {
-      const link = item.prNumber ? ` [#${String(item.prNumber)}](${item.prUrl ?? ""})` : '';
-      const reason = item.reason ? ` — ${item.reason}` : '';
+      const link = item.prNumber ? ` [#${String(item.prNumber)}](${item.prUrl ?? ""})` : "";
+      const reason = item.reason ? ` — ${item.reason}` : "";
       md += `- ${item.file}:${String(item.line)} — ${item.rule}: ${item.message}${link}${reason}\n`;
     }
     md += `\n`;
@@ -424,8 +470,8 @@ function renderMd(data: ReportData, editorial: Editorial): string {
       md += `\n`;
     }
     for (const item of data.failed) {
-      const link = item.prNumber ? ` [#${String(item.prNumber)}](${item.prUrl ?? ""})` : '';
-      const reason = item.reason ? ` — ${item.reason}` : '';
+      const link = item.prNumber ? ` [#${String(item.prNumber)}](${item.prUrl ?? ""})` : "";
+      const reason = item.reason ? ` — ${item.reason}` : "";
       md += `- ${item.file}:${String(item.line)} — ${item.rule}: ${item.message}${link}${reason}\n`;
     }
     md += `\n`;
@@ -434,7 +480,7 @@ function renderMd(data: ReportData, editorial: Editorial): string {
   }
   
   md += `### Cost\n\n`;
-  md += `$${data.costUsd.toFixed(2)} of $${data.budgetUsd.toFixed(2)} budget (${String(data.tirionRuns)} Tirion runs; ${data.hours.toFixed(1)} hours run)\n\n`;
+  md += `${data.budgetUsd > 0 ? `$${data.costUsd.toFixed(2)} of $${data.budgetUsd.toFixed(2)} budget` : `$${data.costUsd.toFixed(2)} spent`} (${String(data.tirionRuns)} Tirion runs; ${data.hours.toFixed(1)} hours run)\n\n`;
   
   if (editorial.lessons.length > 0) {
     md += `### Lessons\n\n`;

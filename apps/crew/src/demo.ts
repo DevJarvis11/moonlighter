@@ -12,8 +12,15 @@ const execFile = promisify(execFileCb);
 /**
  * Demo mode constants
  */
-export const DEMO_DATABASE_URL = process.env["DEMO_DATABASE_URL"] ??
-  "postgres://moonlighter:moonlighter@localhost:54329/moonlighter_demo";
+function buildDemoDatabaseUrl(): string {
+  const user = process.env["PGUSER"] ?? "moonlighter";
+  const password = process.env["PGPASSWORD"] ?? "moonlighter";
+  const host = "localhost";
+  const port = "54329";
+  return `postgres://${user}:${password}@${host}:${port}/moonlighter_demo`;
+}
+
+export const DEMO_DATABASE_URL = process.env["DEMO_DATABASE_URL"] ?? buildDemoDatabaseUrl();
 export const DEMO_GATE_MS = parseInt(process.env["DEMO_GATE_MS"] ?? "8000", 10);
 
 /**

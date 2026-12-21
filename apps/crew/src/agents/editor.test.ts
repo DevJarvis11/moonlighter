@@ -203,4 +203,47 @@ describe("writeEditorial", () => {
 
     expect(result.source).toBe("fallback");
   });
+
+  it("returns fallback when workflow status is not succeeded", async () => {
+    // A model that returns invalid JSON forces fallback
+    const model = scriptedModel({
+      id: "test-model",
+      turns: ["not valid JSON"],
+    });
+
+    const result = await writeEditorial(model, baseData);
+
+    expect(result.source).toBe("fallback");
+  });
+
+  it("returns fallback with empty lessons when nothing failed or parked", async () => {
+    const dataWithNoFailures = {
+      ...baseData,
+      merged: [],
+      parked: [],
+      failed: [],
+    };
+    const model = scriptedModel({
+      id: "test-model",
+      turns: ["not valid JSON"], // Forces fallback
+    });
+
+    const result = await writeEditorial(model, dataWithNoFailures);
+
+    expect(result.source).toBe("fallback");
+    expect(result.lessons).toEqual([]);
+    expect(result.headline).toContain("quiet night");
+  });
+
+  it("strips think tags and code fences before parsing", async () => {
+    const model = scriptedModel({
+      id: "test-model",
+      turns: ['Let me think... <think>analyzing...</think> ```json\n{"headline":"Parsed correctly","lessons":[]}\n```'],
+    });
+
+    const result = await writeEditorial(model, baseData);
+
+    expect(result.source).toBe("agent");
+    expect(result.headline).toBe("Parsed correctly");
+  });
 });

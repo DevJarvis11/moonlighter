@@ -194,6 +194,9 @@ async function processItem(
       await recordEvent("item.merged", { issueKey: item.issueKey, prNumber: updatedItem.prNumber }, item.id);
       return { status: "merged" };
     } else if (updatedItem.status === "parked") {
+      // Find the parkReason from the workflow result or fallback
+      const parkReason = result.error ?? "parked";
+      await recordEvent("item.parked", { issueKey: item.issueKey, reason: parkReason }, item.id);
       return { status: "parked" };
     } else if (updatedItem.status === "queued") {
       // If workflow result is not succeeded, mark as failed even if status is queued
@@ -204,8 +207,11 @@ async function processItem(
           status: "failed",
           parkReason: errorReason,
         });
+        await recordEvent("item.failed", { issueKey: item.issueKey, reason: errorReason }, item.id);
         return { status: "failed" };
       }
+      const lastFeedback = result.error ?? "";
+      await recordEvent("item.requeued", { issueKey: item.issueKey, feedback: lastFeedback.slice(0, 300) }, item.id);
       return { status: "requeued" };
     } else {
       // Any other status (in_progress, failed) - mark as failed
@@ -215,6 +221,7 @@ async function processItem(
         status: "failed",
         parkReason: errorReason,
       });
+      await recordEvent("item.failed", { issueKey: item.issueKey, reason: errorReason }, item.id);
       return { status: "failed" };
     }
   } catch (err) {
@@ -228,6 +235,7 @@ async function processItem(
         status: "failed",
         parkReason: message.slice(0, 300),
       });
+      await recordEvent("item.failed", { issueKey: item.issueKey, reason: message.slice(0, 300) }, item.id);
     }
   } finally {
     // Record omega spend even if workflow errored (but not on budget exceeded)
@@ -251,6 +259,7 @@ async function processItem(
   }
 
   // Return failed for non-budget errors (item already marked)
+  // Note: item.failed event is recorded in the catch blocks above
   return { status: "failed" };
 }
 

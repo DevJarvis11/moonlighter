@@ -637,4 +637,137 @@ describe("runNight", () => {
       })
     );
   });
+
+  describe("outcome event recording", () => {
+    it("records item.merged event when item merges", async () => {
+      const { deps, fakeQueries } = setupFakes();
+      const queuedItem = createFakeWorkItem({ id: 1, issueKey: "TEST-123" });
+
+      vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+      vi.mocked(fakeQueries.nextQueued!)
+        .mockResolvedValueOnce(queuedItem)
+        .mockResolvedValue(null);
+      vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...queuedItem, status: "merged", prNumber: 42 });
+
+      const resumeOrRunFn = vi.fn().mockResolvedValue({ status: "succeeded", resumed: false, steps: [] });
+      const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+      const postMergeFn = vi.fn().mockResolvedValue("ok");
+      const baselineFn = vi.fn().mockResolvedValue(true);
+
+      const opts = createOpts({ maxItems: 1 });
+
+      await runNight({
+        ...deps,
+        scoutFn,
+        resumeOrRunFn,
+        q: fakeQueries,
+        baselineFn,
+        postMergeFn,
+      } as NightDeps, opts);
+
+      // Should have recorded item.merged event with issueKey and prNumber
+      const mergedEvent = recordedEvents.find(e => e.kind === "item.merged");
+      expect(mergedEvent).toBeDefined();
+      expect(mergedEvent!.data).toMatchObject({ issueKey: "TEST-123", prNumber: 42 });
+    });
+
+    it("records item.parked event when item is parked", async () => {
+      const { deps, fakeQueries } = setupFakes();
+      const queuedItem = createFakeWorkItem({ id: 1, issueKey: "TEST-456" });
+
+      vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+      vi.mocked(fakeQueries.nextQueued!)
+        .mockResolvedValueOnce(queuedItem)
+        .mockResolvedValue(null);
+      vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...queuedItem, status: "parked", parkReason: "Too complex" });
+
+      const resumeOrRunFn = vi.fn().mockResolvedValue({ status: "succeeded", resumed: false, steps: [], error: "Too complex" });
+      const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+      const opts = createOpts({ maxItems: 1 });
+
+      await runNight({
+        ...deps,
+        scoutFn,
+        resumeOrRunFn,
+        q: fakeQueries,
+      } as NightDeps, opts);
+
+      // Should have recorded item.parked event with issueKey and reason
+      const parkedEvent = recordedEvents.find(e => e.kind === "item.parked");
+      expect(parkedEvent).toBeDefined();
+      expect(parkedEvent!.data).toMatchObject({ issueKey: "TEST-456", reason: "Too complex" });
+    });
+
+    it("records item.failed event on workflow error", async () => {
+      const { deps, fakeQueries } = setupFakes();
+      const queuedItem = createFakeWorkItem({ id: 1, issueKey: "TEST-789" });
+
+      vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+      vi.mocked(fakeQueries.nextQueued!)
+        .mockResolvedValueOnce(queuedItem)
+        .mockResolvedValue(null);
+      // getItem returns still "queued" after workflow failed
+      vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...queuedItem, status: "queued" });
+
+      const resumeOrRunFn = vi.fn().mockResolvedValue({
+        status: "failed",
+        resumed: false,
+        steps: [],
+        error: "Build failed",
+      });
+      const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+      const opts = createOpts({ maxItems: 1 });
+
+      await runNight({
+        ...deps,
+        scoutFn,
+        resumeOrRunFn,
+        q: fakeQueries,
+      } as NightDeps, opts);
+
+      // Should have recorded item.failed event with issueKey and reason
+      const failedEvent = recordedEvents.find(e => e.kind === "item.failed");
+      expect(failedEvent).toBeDefined();
+      expect(failedEvent!.data).toMatchObject({ issueKey: "TEST-789", reason: "Build failed" });
+    });
+
+    it("records item.requeued event when item stays queued after success", async () => {
+      const { deps, fakeQueries } = setupFakes();
+      const queuedItem = createFakeWorkItem({ id: 1, issueKey: "TEST-REQUEUE" });
+
+      vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+      vi.mocked(fakeQueries.nextQueued!)
+        .mockResolvedValueOnce(queuedItem)
+        .mockResolvedValue(null);
+      // getItem returns still "queued" after workflow succeeded
+      vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...queuedItem, status: "queued" });
+
+      const resumeOrRunFn = vi.fn().mockResolvedValue({
+        status: "succeeded",
+        resumed: false,
+        steps: [],
+        error: undefined,
+      });
+      const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+      const opts = createOpts({ maxItems: 1 });
+
+      const result = await runNight({
+        ...deps,
+        scoutFn,
+        resumeOrRunFn,
+        q: fakeQueries,
+      } as NightDeps, opts);
+
+      // Should be requeued
+      expect(result.requeued).toBe(1);
+
+      // Should have recorded item.requeued event with issueKey and feedback
+      const requeuedEvent = recordedEvents.find(e => e.kind === "item.requeued");
+      expect(requeuedEvent).toBeDefined();
+      expect(requeuedEvent!.data).toMatchObject({ issueKey: "TEST-REQUEUE", feedback: "" });
+    });
+  });
 });
