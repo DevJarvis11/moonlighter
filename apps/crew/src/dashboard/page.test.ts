@@ -145,4 +145,15 @@ describe("renderDashboardPage", () => {
     // Verify fetchHistory is called within init
     expect(html).toMatch(/function init\([\s\S]*?fetchHistory\(\)/);
   });
+
+  it("does not declare a variable named 'history' to avoid shadowing browser History API", () => {
+    const html = renderDashboardPage();
+    // Should not match 'let history', 'const history', or 'var history'
+    expect(html).not.toMatch(/\b(let|const|var)\s+history\b/);
+  });
+
+  it("uses window.history.replaceState explicitly for History API calls", () => {
+    const html = renderDashboardPage();
+    expect(html).toContain("window.history.replaceState");
+  });
 });

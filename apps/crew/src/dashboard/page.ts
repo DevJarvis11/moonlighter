@@ -1402,7 +1402,7 @@ export function renderDashboardPage(): string {
     // State
     let liveState = null;
     let control = null;
-    let history = null;
+    let historyData = null;
     let reportNightIds = new Set();
     let reconnecting = false;
     let lastUpdateTime = null;
@@ -1835,9 +1835,9 @@ export function renderDashboardPage(): string {
         html += '<div class="number-value tabular">' + elapsedStr + '</div>';
         html += '<div class="number-bar"><div class="number-bar-fill" style="width: ' + elapsedPct + '%;"></div></div>';
         html += '<div class="number-caption">of ' + s.night.hours + ' h</div>';
-      } else if (history?.nights) {
+      } else if (historyData?.nights) {
         // Find the matching night in history
-        const historyNight = history.nights.find(n => n.id === s.night.id);
+        const historyNight = historyData.nights.find(n => n.id === s.night.id);
         const durationMin = historyNight?.durationMin;
         
         if (durationMin != null) {
@@ -1925,14 +1925,14 @@ export function renderDashboardPage(): string {
       const el = document.getElementById("up-next");
       const prEl = document.getElementById("pr-list");
 
-      if (!history || !history.queued) {
+      if (!historyData || !historyData.queued) {
         el.innerHTML = '<div class="empty-state">Loading...</div>';
         prEl.innerHTML = "";
         return;
       }
 
       // Queue
-      const queued = history.queued.slice(0, 6);
+      const queued = historyData.queued.slice(0, 6);
       let html = "";
       if (queued.length === 0) {
         html = '<div class="empty-state">The queue is empty. The scout refills it when a night starts.</div>';
@@ -2137,14 +2137,14 @@ export function renderDashboardPage(): string {
     async function renderHistory() {
       const el = document.getElementById("history-content");
 
-      if (!history) {
+      if (!historyData) {
         el.innerHTML = '<div class="empty-state">Loading history...</div>';
         return;
       }
 
-      const totals = history.totals;
-      const nights = history.nights;
-      const prs = history.prs;
+      const totals = historyData.totals;
+      const nights = historyData.nights;
+      const prs = historyData.prs;
 
       let html = "";
 
@@ -2309,7 +2309,7 @@ export function renderDashboardPage(): string {
         });
 
         // Fetch history when history tab is shown
-        if (tabId === "history" && !history) {
+        if (tabId === "history" && !historyData) {
           fetchHistory();
         }
       }
@@ -2318,7 +2318,7 @@ export function renderDashboardPage(): string {
       tabs.forEach(tab => {
         tab.addEventListener("click", () => {
           const hash = "#" + tab.dataset.tab;
-          history.replaceState(null, "", hash);
+          window.history.replaceState(null, "", hash);
           activateTab(hash);
         });
       });
@@ -2360,7 +2360,7 @@ export function renderDashboardPage(): string {
         const res = await fetch("/api/history");
         const reportsRes = fetch("/api/reports");
         if (res.ok) {
-          history = await res.json();
+          historyData = await res.json();
           const repRes = await reportsRes;
           if (repRes.ok) {
             const reports = await repRes.json();
