@@ -2,6 +2,7 @@ import { existsSync as nodeExistsSync } from "node:fs";
 import { promisify } from "node:util";
 import { execFile as execFileCb } from "node:child_process";
 import type { Db, WorkItem } from "@moonlighter/db";
+import { events, eq } from "@moonlighter/db";
 import type { Config } from "@moonlighter/shared";
 import type { Logger } from "pino";
 import type { SonarClient } from "./integrations/sonar.js";
@@ -314,8 +315,23 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
     },
   };
 
-  // 1. Record night.started
-  await recordEvent("night.started", {});
+  // 1. Record night.started or night.continued
+  // Check if night already has a started event
+  const eventRows = await db.select({ kind: events.kind }).from(events).where(eq(events.nightId, nightId)).limit(10);
+  const hasStartedEvent = eventRows.some((e) => e.kind === "night.started");
+  
+  const budgetData = {
+    budgetUsd: opts.budgetUsd,
+    hours: opts.hours,
+    maxItems: opts.maxItems,
+    maxPrsPerHour: opts.maxPrsPerHour,
+  };
+  
+  if (hasStartedEvent) {
+    await recordEvent("night.continued", budgetData);
+  } else {
+    await recordEvent("night.started", budgetData);
+  }
 
   // Get debt before
   let debtBefore = -1;

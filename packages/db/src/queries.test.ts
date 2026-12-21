@@ -12,6 +12,7 @@ import {
   activeFiles,
   nightSpendUsd,
   recordEvent,
+  reportRows,
 } from "./queries.js";
 import type { SonarIssue } from "@moonlighter/shared";
 import { eq } from "drizzle-orm";
@@ -308,6 +309,60 @@ describe("db queries", () => {
       expect(files.has("src/main.py")).toBe(true); // queued
       expect(files.has("src/util.py")).toBe(true); // in_progress
       expect(files.has("src/helper.py")).toBe(false); // merged
+    });
+  });
+
+  describe("reportRows", () => {
+    it("includes items processed tonight that were queued on an earlier night", async () => {
+      // Start night 1 and enqueue an issue
+      const nightId1 = await startNight(db);
+      await enqueueIssues(db, nightId1, [
+        {
+          key: "ISSUE-QUEUED-EARLIER",
+          rule: "python:S4790",
+          component: "foo",
+          file: "src/main.py",
+          line: 42,
+          message: "Use secure hash",
+          effortMin: 5,
+          severity: "MAJOR",
+        },
+      ]);
+
+      // Start night 2
+      const nightId2 = await startNight(db);
+
+      // Take the queued item from night 1 and process it in night 2
+      const item = await nextQueued(db);
+      expect(item).not.toBeNull();
+      if (!item) throw new Error("expected item");
+
+      // Record an event linking the item to night 2
+      await recordEvent(db, {
+        nightId: nightId2,
+        workItemId: item.id,
+        kind: "item.started",
+        data: {},
+      });
+
+      // Mark as merged
+      await updateItem(db, item.id, { status: "merged" });
+      await recordEvent(db, {
+        nightId: nightId2,
+        workItemId: item.id,
+        kind: "item.merged",
+        data: { prNumber: 123 },
+      });
+
+      // Query reportRows for night 2
+      const result = await reportRows(db, nightId2);
+
+      // Should include the item queued on night 1
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0].issueKey).toBe("ISSUE-QUEUED-EARLIER");
+      expect(result.items[0].nightId).toBe(nightId1); // nightId is still night 1 (when queued)
+      expect(result.night).not.toBeNull();
+      expect(result.night?.id).toBe(nightId2);
     });
   });
 });

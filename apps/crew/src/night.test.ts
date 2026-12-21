@@ -36,10 +36,10 @@ function createFakeWorkItem(override: Partial<WorkItem> = {}): WorkItem {
 function createFakeDb() {
   return {
     select: vi.fn().mockReturnThis(),
-    from: vi.fn().mockResolvedValue([]),
+    from: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
     orderBy: vi.fn().mockReturnThis(),
-    limit: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockResolvedValue([]),
     insert: vi.fn().mockReturnThis(),
     values: vi.fn().mockReturnThis(),
     returning: vi.fn().mockResolvedValue([]),

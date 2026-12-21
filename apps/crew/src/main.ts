@@ -21,6 +21,7 @@ function printUsage(): never {
 Commands:
   run [--max-items N] [--hours H] [--budget USD] [--until-empty] [--demo]   Run the night loop
   resume [--demo]                                                            Resume (run with max-items 0, implies --until-empty)
+  report [--night <id>]                                                      Generate morning report
 
 Run options:
   --max-items N  Max items to process (default: 50)
@@ -30,7 +31,10 @@ Run options:
   --demo         Run in demo mode (no external APIs, local fake repo)
 
 Resume options:
-  --demo         Resume in demo mode`);
+  --demo         Resume in demo mode
+
+Report options:
+  --night <id>   Night ID to report (default: latest night)`);
   process.exit(1);
 }
 
@@ -150,13 +154,67 @@ async function main(): Promise<void> {
   }
 
   // Run or resume
-  if (command !== "run" && command !== "resume") {
+  if (command !== "run" && command !== "resume" && command !== "report") {
     console.log(`Unknown command: ${command}`);
     printUsage();
   }
 
   // Migrate database
   await migrate(db);
+
+  // Handle report command
+  if (command === "report") {
+    const { loadReportData } = await import("./report/data.js");
+    const { renderReport } = await import("./report/render.js");
+    const { writeEditorial } = await import("./agents/editor.js");
+    const { mkdir, writeFile } = await import("node:fs/promises");
+
+    // Determine night ID
+    const nightIdOpt = opts["night"];
+    let targetNightId: string;
+    
+    if (typeof nightIdOpt === "string") {
+      targetNightId = nightIdOpt;
+    } else {
+      // Get latest night
+      const latestNight = await latestRunningNight(db);
+      if (!latestNight) {
+        console.log("No nights found in database");
+        await pool.end();
+        process.exit(1);
+      }
+      targetNightId = latestNight;
+    }
+
+    // Load report data
+    const reportData = await loadReportData(db, targetNightId, cfg);
+
+    // Generate editorial
+    const model = isDemo ? createDemoModel(cfg.model.id) : createModelProvider(cfg);
+    const editorial = await writeEditorial(model, reportData);
+    
+    console.log(`editorial: ${editorial.source}`);
+
+    // Render report
+    const { html, md } = renderReport(reportData, editorial);
+
+    // Ensure reports directory exists
+    const reportsDir = join(repoRoot, "reports");
+    await mkdir(reportsDir, { recursive: true });
+
+    // Write files
+    const htmlPath = join(reportsDir, `${targetNightId}.html`);
+    const mdPath = join(reportsDir, `${targetNightId}.md`);
+    
+    await writeFile(htmlPath, html, "utf-8");
+    await writeFile(mdPath, md, "utf-8");
+
+    console.log(htmlPath);
+    console.log(mdPath);
+
+    await pool.end();
+    process.exit(0);
+  }
 
   // In demo mode, seed the demo repo
   if (isDemo) {

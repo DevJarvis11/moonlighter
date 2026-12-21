@@ -203,3 +203,49 @@ export async function latestRunningNight(db: Db): Promise<string | null> {
     .limit(1);
   return rows[0]?.id ?? null;
 }
+
+/**
+ * Get all data for the morning report: night record, items processed this night,
+ * and events for this night.
+ *
+ * Items are included if any event this night references their ID,
+ * which captures items queued on earlier nights but processed tonight.
+ */
+export async function reportRows(
+  db: Db,
+  nightId: string
+): Promise<{
+  night: typeof nights.$inferSelect | null;
+  items: WorkItem[];
+  events: (typeof events.$inferSelect)[];
+}> {
+  // Get night row
+  const nightRows = await db.select().from(nights).where(eq(nights.id, nightId));
+  const night = nightRows[0] ?? null;
+
+  // Get all events for this night, ordered by id
+  const nightEvents = await db
+    .select()
+    .from(events)
+    .where(eq(events.nightId, nightId))
+    .orderBy(events.id);
+
+  // Get distinct work_item_ids from events this night
+  const workItemIds = new Set<number>();
+  for (const event of nightEvents) {
+    if (event.workItemId !== null) {
+      workItemIds.add(event.workItemId);
+    }
+  }
+
+  // Get work items by those IDs
+  let items: WorkItem[] = [];
+  if (workItemIds.size > 0) {
+    items = await db
+      .select()
+      .from(workItems)
+      .where(inArray(workItems.id, Array.from(workItemIds)));
+  }
+
+  return { night, items, events: nightEvents };
+}
