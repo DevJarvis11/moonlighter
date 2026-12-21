@@ -522,4 +522,47 @@ describe("runNight", () => {
       })
     );
   });
+
+  it("records the reviewer's Omega spend", async () => {
+    const { deps, fakeQueries } = setupFakes();
+    const queuedItem = createFakeWorkItem({ id: 1, issueKey: "TEST-123" });
+
+    vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+    vi.mocked(fakeQueries.nextQueued!)
+      .mockResolvedValueOnce(queuedItem)
+      .mockResolvedValue(null);
+    vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...queuedItem, status: "merged" });
+
+    const resumeOrRunFn = vi.fn().mockResolvedValue({ status: "succeeded", resumed: false, steps: [] });
+    const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+    // Stub budgetFactory to return a fake budget with ledger snapshot
+    const budgetFactory = vi.fn().mockReturnValue({
+      model: {},
+      ledger: {
+        snapshot: () => ({ usd: 0.01, inputTokens: 100, outputTokens: 10, totalTokens: 110 }),
+      },
+      isExhausted: () => false,
+    });
+
+    const opts = createOpts({ maxItems: 1 });
+
+    await runNight({
+      ...deps,
+      scoutFn,
+      resumeOrRunFn,
+      q: fakeQueries,
+      budgetFactory,
+    } as NightDeps, opts);
+
+    // Should have recorded an omega.spend event
+    const omegaSpendEvent = recordedEvents.find((e) => e.kind === "omega.spend");
+    expect(omegaSpendEvent).toBeDefined();
+    expect(omegaSpendEvent!.data).toMatchObject({
+      issueKey: "TEST-123",
+      costUsd: 0.01,
+      inputTokens: 100,
+      outputTokens: 10,
+    });
+  });
 });

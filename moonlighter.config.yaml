@@ -33,7 +33,7 @@ rules:
     python:S4790: "Keep the same algorithm. Add `usedforsecurity=False` to the hashlib call (e.g. `hashlib.md5(data, usedforsecurity=False)`). Never switch algorithms: the remote side expects the same digest."
     python:S1763: "If the unreachable code is a bare `yield` after `return` that exists to make the function a generator, replace both lines with `yield from ()`."
     python:S5863: "Bind each side to its own variable first; do not change the values being compared."
-    python:S1845: "Rename the method (not the constant) and update every call site in the same file."
+    python:S1845: "Rename only the clashing method or instance attribute (not the constant), prefixing it with an underscore, and update every use in the same file. Never rename function or constructor parameters or anything callers outside this file can use; if the name is public API, make no change."
 
 limits:
   maxFilesPerPr: 3

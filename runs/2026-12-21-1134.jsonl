@@ -1,0 +1,34 @@
+{"level":30,"time":1797833104964,"pid":3812102,"hostname":"QGW-L349","found":97,"eligible":0,"queued":0,"msg":"scout completed"}
+{"level":30,"time":1797833104973,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLMMiYttWTswFPu","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":1797833105709,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLMMiYttWTswFPu","cmd":["uv","sync","--frozen","--group","test"],"msg":"Running setup command"}
+{"level":30,"time":1797833106646,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLMMiYttWTswFPu","msg":"Setup command completed"}
+{"level":30,"time":1797833106651,"pid":3812102,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/worktrees/AaKE9WLMMiYttWTswFPu","issueKey":"AaKE9WLMMiYttWTswFPu","msg":"Worktree prepared"}
+{"level":30,"time":1797833127285,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLMMiYttWTswFPu","attempt":1,"sha":"4f089b79d093b84462ed91c8e15b91ba4aa57b51","msg":"Fix committed"}
+{"level":30,"time":1797833138899,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLMMiYttWTswFPu","msg":"Verification passed"}
+{"level":30,"time":1797833140697,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLMMiYttWTswFPu","verdict":"approve","msg":"Review decoded"}
+{"level":30,"time":1797833142568,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLMMiYttWTswFPu","branch":"night/AaKE9WLMMiYttWTswFPu","msg":"Branch pushed"}
+{"level":30,"time":1797833144435,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLMMiYttWTswFPu","prNumber":1,"msg":"PR opened"}
+{"level":30,"time":1797833237174,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLMMiYttWTswFPu","result":"OK","msg":"Quality gate result"}
+{"level":30,"time":1797833240743,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLMMiYttWTswFPu","prNumber":1,"result":"merged","msg":"PR merged"}
+{"level":30,"time":1797833251914,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLNMiYttWTswFPz","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":1797833252596,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLNMiYttWTswFPz","cmd":["uv","sync","--frozen","--group","test"],"msg":"Running setup command"}
+{"level":30,"time":1797833253630,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLNMiYttWTswFPz","msg":"Setup command completed"}
+{"level":30,"time":1797833253634,"pid":3812102,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/worktrees/AaKE9WLNMiYttWTswFPz","issueKey":"AaKE9WLNMiYttWTswFPz","msg":"Worktree prepared"}
+{"level":30,"time":1797833272749,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLNMiYttWTswFPz","attempt":1,"sha":"20d3a8012811ebb07dfb755fb2933c86a2c35fd9","msg":"Fix committed"}
+{"level":30,"time":1797833284102,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLNMiYttWTswFPz","msg":"Verification passed"}
+{"level":30,"time":1797833285031,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLNMiYttWTswFPz","verdict":"approve","msg":"Review decoded"}
+{"level":30,"time":1797833286825,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLNMiYttWTswFPz","branch":"night/AaKE9WLNMiYttWTswFPz","msg":"Branch pushed"}
+{"level":30,"time":1797833288383,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLNMiYttWTswFPz","prNumber":2,"msg":"PR opened"}
+{"level":30,"time":1797833381274,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLNMiYttWTswFPz","result":"OK","msg":"Quality gate result"}
+{"level":30,"time":1797833384674,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WLNMiYttWTswFPz","prNumber":2,"result":"merged","msg":"PR merged"}
+{"level":30,"time":1797833394408,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WKbMiYttWTswFPi","attempt":0,"msg":"Starting fresh run"}
+{"level":30,"time":1797833395113,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WKbMiYttWTswFPi","cmd":["uv","sync","--frozen","--group","test"],"msg":"Running setup command"}
+{"level":30,"time":1797833395755,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WKbMiYttWTswFPi","msg":"Setup command completed"}
+{"level":30,"time":1797833395758,"pid":3812102,"hostname":"QGW-L349","worktree":"/home/ankith/nightshift/worktrees/AaKE9WKbMiYttWTswFPi","issueKey":"AaKE9WKbMiYttWTswFPi","msg":"Worktree prepared"}
+{"level":30,"time":1797833407382,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WKbMiYttWTswFPi","attempt":1,"sha":"18285892cc7a463d1dfa57371929c3b10440399c","msg":"Fix committed"}
+{"level":30,"time":1797833418366,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WKbMiYttWTswFPi","msg":"Verification passed"}
+{"level":30,"time":1797833419153,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WKbMiYttWTswFPi","verdict":"approve","msg":"Review decoded"}
+{"level":30,"time":1797833420882,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WKbMiYttWTswFPi","branch":"night/AaKE9WKbMiYttWTswFPi","msg":"Branch pushed"}
+{"level":30,"time":1797833422585,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WKbMiYttWTswFPi","prNumber":3,"msg":"PR opened"}
+{"level":30,"time":1797833468973,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WKbMiYttWTswFPi","result":"OK","msg":"Quality gate result"}
+{"level":30,"time":1797833472156,"pid":3812102,"hostname":"QGW-L349","issueKey":"AaKE9WKbMiYttWTswFPi","prNumber":3,"result":"merged","msg":"PR merged"}

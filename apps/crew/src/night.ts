@@ -64,6 +64,7 @@ export interface NightDeps {
   existsSync?: (path: string) => boolean;
   baselineFn?: typeof baselineGreen;
   postMergeFn?: typeof postMergeCheck;
+  budgetFactory?: typeof createNightBudget;
 }
 
 /**
@@ -128,11 +129,12 @@ async function processItem(
     recordEvent: (kind: string, data: unknown, workItemId?: number | null) => Promise<void>;
     budgetUsd: number;
     nightId: string;
+    budgetFactory?: typeof createNightBudget;
   },
   model: unknown,
   resumeOrRunFn: typeof resumeOrRun
 ): Promise<{ status: "merged" | "parked" | "requeued" | "failed" }> {
-  const { db, cfg, log, fixDeps, queries, recordEvent, budgetUsd, nightId } = deps;
+  const { db, cfg, log, fixDeps, queries, recordEvent, budgetUsd, nightId, budgetFactory } = deps;
 
   // Check budget before running
   const total = await queries.nightSpendUsd(db, nightId);
@@ -141,7 +143,7 @@ async function processItem(
   }
 
   // Create budget wrapper
-  const budget = createNightBudget({
+  const budget = (budgetFactory ?? createNightBudget)({
     nightId,
     budgetUsd,
     cfg,
@@ -155,8 +157,21 @@ async function processItem(
     model: budget.model,
   };
 
+  let budgetExceeded = false;
   try {
     const result = await resumeOrRunFn(item, budgetedFixDeps);
+
+    // Record omega spend after workflow completes
+    const snapshot = budget.ledger.snapshot();
+    const delta = snapshot.usd - total;
+    if (delta > 0) {
+      await recordEvent("omega.spend", {
+        issueKey: item.issueKey,
+        costUsd: delta,
+        inputTokens: snapshot.inputTokens,
+        outputTokens: snapshot.outputTokens,
+      }, item.id);
+    }
 
     // Read item back and tally by stored status
     const updatedItem = await queries.getItem(db, item.id);
@@ -190,22 +205,41 @@ async function processItem(
       });
       return { status: "failed" };
     }
-
-    return { status: "failed" };
   } catch (err) {
     // Check if budget exceeded
     const errorMsg = err instanceof Error ? err.message : String(err);
     if (errorMsg.includes("SpendBudget") || err instanceof OmegaSpendBudgetExceededError) {
-      throw new Error("budget exceeded");
+      budgetExceeded = true;
+    } else {
+      const message = err instanceof Error ? err.message : String(err);
+      await queries.updateItem(db, item.id, {
+        status: "failed",
+        parkReason: message.slice(0, 300),
+      });
     }
-
-    const message = err instanceof Error ? err.message : String(err);
-    await queries.updateItem(db, item.id, {
-      status: "failed",
-      parkReason: message.slice(0, 300),
-    });
-    return { status: "failed" };
+  } finally {
+    // Record omega spend even if workflow errored (but not on budget exceeded)
+    if (!budgetExceeded) {
+      const snapshot = budget.ledger.snapshot();
+      const delta = snapshot.usd - total;
+      if (delta > 0) {
+        await recordEvent("omega.spend", {
+          issueKey: item.issueKey,
+          costUsd: delta,
+          inputTokens: snapshot.inputTokens,
+          outputTokens: snapshot.outputTokens,
+        }, item.id);
+      }
+    }
   }
+
+  // Rethrow budget exceeded after recording spend
+  if (budgetExceeded) {
+    throw new Error("budget exceeded");
+  }
+
+  // Return failed for non-budget errors (item already marked)
+  return { status: "failed" };
 }
 
 /**
@@ -376,6 +410,7 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
           recordEvent,
           budgetUsd: opts.budgetUsd,
           nightId,
+          budgetFactory: deps.budgetFactory,
         },
         fixDeps.model,
         resumeOrRunFn
@@ -560,6 +595,7 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
           recordEvent,
           budgetUsd: opts.budgetUsd,
           nightId,
+          budgetFactory: deps.budgetFactory,
         },
         fixDeps.model,
         resumeOrRunFn
