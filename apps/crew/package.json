@@ -15,9 +15,10 @@
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "test:coverage": "vitest run --coverage --passWithNoTests"
+    "test:coverage": "vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text-summary --coverage.include=src/** --passWithNoTests"
   },
   "devDependencies": {
+    "tsx": "^4.23.16",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
   },

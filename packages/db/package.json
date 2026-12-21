@@ -15,7 +15,7 @@
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --no-file-parallelism",
-    "test:coverage": "vitest run --coverage --no-file-parallelism",
+    "test:coverage": "vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text-summary --coverage.include=src/** --no-file-parallelism",
     "db:generate": "drizzle-kit generate"
   },
   "devDependencies": {

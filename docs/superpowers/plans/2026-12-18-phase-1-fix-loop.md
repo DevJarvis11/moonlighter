@@ -279,7 +279,7 @@ Prerequisites (Claude Code, before Task 11): clone the fork to `~/nightshift/wor
 **Interfaces:**
 - `tools.ts`: `createFixTools(deps)` returns Omega `tool()`s. Each re-checks remote state first, so it's idempotent:
   - `prepare`: ensures the worktree and returns `{ worktree }`
-  - `fix`: writes the prompt file, runs Tirion, commits, and returns `{ status, sha, tokens }`. If a commit already exists on the branch ahead of base, it skips Tirion.
+  - `fix`: writes the prompt file, runs Tirion, commits with message `fix(<rule>): <message> [moonlighter <issueKey> attempt <attempts+1>]`, and returns `{ status, sha, tokens }`. Idempotency key = that attempt marker: if the branch HEAD commit message already contains this attempt's marker, it skips Tirion and returns the existing sha. (A requeued item has a higher attempt number, so Tirion runs again with the gate feedback.)
   - `verify`: `checkDiff` + `runTests`, returns `{ ok, reasons }`
   - `open_pr`: push + `openPr`, returns `{ prNumber }`
   - `gate`: `waitForGate`, returns `{ result }`
@@ -297,7 +297,7 @@ Prerequisites (Claude Code, before Task 11): clone the fork to `~/nightshift/wor
   - The decision on `review` comes from a tool step `decide_review` that runs `parseReview`, because conditions can't pattern-match.
 - `runner.ts`:
   - `runItem(item, deps)` builds `OmegaRuntime` + `AgentWorkflowRunner` with `onEvent` that, for `workflow.checkpointed`, awaits `saveCheckpoint` before returning (write-through)
-  - `resumeOrRun(item, deps)`: if `latestCheckpoint` exists, call `runner.resume(workflow, { input: checkpoint.state.input }, { checkpoint })`; otherwise `runner.run`
+  - `resumeOrRun(item, deps)`: if `latestCheckpoint` exists AND belongs to the current attempt (input `attempt` equals `item.attempts`) AND its phase is not terminal (`finished`/`failed`), call `runner.resume(workflow, { input: checkpoint.state.input }, { checkpoint })`; otherwise start a fresh `runner.run` (a requeued item never resumes its previous attempt's finished run)
 
 - [ ] **Step 1: Write failing tests** (scripted model, fake-tirion, fake Sonar and GitHub, real Postgres):
   - `happy path merges and records`: status becomes `merged`; one PR; merge called once

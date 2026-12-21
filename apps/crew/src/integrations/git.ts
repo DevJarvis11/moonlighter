@@ -151,6 +151,59 @@ export async function headSha(wt: string): Promise<string> {
 }
 
 /**
+ * Get the HEAD commit message.
+ * Used to check idempotency marker in fix tool.
+ */
+export async function headMessage(wt: string): Promise<string> {
+  return git(wt, ["log", "-1", "--format=%B"]);
+}
+
+/**
+ * Compute diff against base branch (after commit).
+ * Returns files, added/removed counts, and patch with 25 lines of context.
+ * Uses origin/<base>...HEAD for committed work.
+ */
+export async function diffAgainstBase(
+  wt: string,
+  base: string
+): Promise<{ files: string[]; added: number; removed: number; patch: string }> {
+  // Fetch origin/base to ensure we have it
+  await git(wt, ["fetch", "origin", base]);
+
+  // Get numstat
+  const numstat = await git(wt, ["diff", `origin/${base}...HEAD`, "--numstat"]);
+
+  let added = 0;
+  let removed = 0;
+  const files: string[] = [];
+
+  for (const line of numstat.split("\n")) {
+    if (!line.trim()) continue;
+    const parts = line.split("\t");
+    if (parts.length >= 3) {
+      const a = parts[0] === "-" ? 0 : parseInt(parts[0], 10);
+      const r = parts[1] === "-" ? 0 : parseInt(parts[1], 10);
+      if (!isNaN(a)) added += a;
+      if (!isNaN(r)) removed += r;
+      files.push(parts[2]);
+    }
+  }
+
+  // Get patch with 25 lines of context
+  const patch = await git(wt, ["diff", `origin/${base}...HEAD`, "-U25"]);
+
+  return { files, added, removed, patch };
+}
+
+/**
+ * Get the HEAD commit SHA (first 7 characters).
+ * Convenience for short SHA display.
+ */
+export async function headShaShort(wt: string): Promise<string> {
+  return git(wt, ["rev-parse", "--short", "HEAD"]);
+}
+
+/**
  * Remove a worktree.
  */
 export async function removeWorktree(repoPath: string, wt: string): Promise<void> {

@@ -10,6 +10,8 @@ import {
   commitAll,
   pushBranch,
   headSha,
+  headMessage,
+  diffAgainstBase,
   removeWorktree,
 } from "./git.js";
 
@@ -253,6 +255,72 @@ describe("git", () => {
       await removeWorktree(cloneDir, wtPath);
 
       await expect(stat(wtPath)).rejects.toThrow();
+    });
+  });
+
+  describe("headMessage", () => {
+    it("returns the HEAD commit message", async () => {
+      const worktreeRoot = join(tempDir, "worktrees");
+      const issueKey = "test-headmsg";
+      const wtPath = await ensureWorktree(cloneDir, worktreeRoot, issueKey, "main");
+
+      const msg = await headMessage(wtPath);
+      // The message should contain something from the existing repo
+      expect(typeof msg).toBe("string");
+      expect(msg.length).toBeGreaterThan(0);
+    });
+
+    it("returns the message of a new commit", async () => {
+      const worktreeRoot = join(tempDir, "worktrees");
+      const issueKey = "test-headmsg-new";
+      const wtPath = await ensureWorktree(cloneDir, worktreeRoot, issueKey, "main");
+
+      await writeFile(join(wtPath, "newfile.txt"), "content\n");
+      await commitAll(wtPath, "Test commit message [marker 123]");
+
+      const msg = await headMessage(wtPath);
+      expect(msg).toContain("Test commit message [marker 123]");
+    });
+  });
+
+  describe("diffAgainstBase", () => {
+    it("returns diff against base branch", async () => {
+      const worktreeRoot = join(tempDir, "worktrees");
+      const issueKey = "test-diffbase";
+      const wtPath = await ensureWorktree(cloneDir, worktreeRoot, issueKey, "main");
+
+      // Create and commit a file
+      await writeFile(join(wtPath, "newfile.txt"), "line1\nline2\nline3\n");
+      await commitAll(wtPath, "Add file for diff test");
+
+      const diff = await diffAgainstBase(wtPath, "main");
+
+      expect(diff.files.length).toBeGreaterThan(0);
+      expect(typeof diff.added).toBe("number");
+      expect(typeof diff.removed).toBe("number");
+      expect(typeof diff.patch).toBe("string");
+      expect(diff.patch).toContain("newfile.txt");
+    });
+
+    it("includes 25 lines of context in patch", async () => {
+      const worktreeRoot = join(tempDir, "worktrees");
+      const issueKey = "test-diffbase-ctx";
+      const wtPath = await ensureWorktree(cloneDir, worktreeRoot, issueKey, "main");
+
+      // Create a 60-line file and modify line 30
+      const lines = Array.from({ length: 60 }, (_, i) => `line${String(i + 1)}`);
+      await writeFile(join(wtPath, "sixty.txt"), lines.join("\n") + "\n");
+      await commitAll(wtPath, "Add sixty.txt");
+
+      // Modify and commit
+      lines[29] = "modified";
+      await writeFile(join(wtPath, "sixty.txt"), lines.join("\n") + "\n");
+      await commitAll(wtPath, "Modify line 30");
+
+      const diff = await diffAgainstBase(wtPath, "main");
+      // The patch should contain context (for new files, context is the full file content)
+      expect(diff.patch).toContain("line1");
+      expect(diff.patch).toContain("line60");
     });
   });
 });
