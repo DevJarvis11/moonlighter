@@ -6,7 +6,7 @@
 #   make stop           # ask the running night to stop after its current step
 
 HOURS ?= 7
-BUDGET ?= 6
+BUDGET ?= 40
 PORT ?= 4646
 NIGHT ?=
 REPO ?= DevJarvis11/streamlink

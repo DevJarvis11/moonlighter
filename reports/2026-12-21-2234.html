@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Night Shift Gazette - Monday, December 21</title>
+  <style>
+    :root {
+      --black: #000000;
+      --graphite: #16151C;
+      --ghost: #B9A7F5;
+      --mist: #EEEAF8;
+      --dusk: #8C87A0;
+      --rose: #E39AB0;
+      --font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI Variable", system-ui, sans-serif;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: var(--font-family);
+      font-size: 15px;
+      font-weight: 400;
+      background: var(--black);
+      color: var(--mist);
+      line-height: 1.5;
+      padding: 40px 20px;
+    }
+    
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    
+    .masthead {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 32px;
+    }
+    
+    .masthead-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--mist);
+    }
+    
+    .masthead-date {
+      font-size: 15px;
+      color: var(--dusk);
+    }
+    
+    .headline {
+      font-size: 40px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--mist);
+      margin-bottom: 64px;
+      line-height: 1.2;
+    }
+    
+    .debt-section {
+      margin-bottom: 64px;
+    }
+    
+    .debt-bar-track {
+      width: 100%;
+      height: 6px;
+      background: var(--graphite);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      display: flex;
+    }
+    
+    .debt-bar-remaining {
+      height: 100%;
+      background: rgba(185, 167, 245, 0.25);
+      border-radius: 999px 0 0 999px;
+      width: 98.5%;
+    }
+    
+    .debt-bar-paid {
+      height: 100%;
+      background: var(--ghost);
+      border-radius: 0 999px 999px 0;
+      width: 2.0%;
+    }
+    
+    .debt-meta {
+      font-size: 15px;
+      color: var(--mist);
+      font-variant-numeric: tabular-nums;
+    }
+    
+    .section {
+      margin-bottom: 64px;
+    }
+    
+    .section-heading {
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--mist);
+      margin-bottom: 24px;
+    }
+    
+    .item-list {
+      list-style: none;
+    }
+    
+    .item {
+      margin-bottom: 20px;
+    }
+    
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    
+    .item-location {
+      font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      color: var(--mist);
+      font-variant-numeric: tabular-nums;
+    }
+    
+    .item-rule-message {
+      font-size: 13px;
+      color: var(--dusk);
+      margin-top: 4px;
+    }
+    
+    .item-pr-link {
+      font-size: 14px;
+    }
+    
+    .item-pr-link a {
+      color: var(--ghost);
+      text-decoration: none;
+      font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+    }
+    
+    .item-pr-link a:hover {
+      text-decoration: underline;
+    }
+    
+    .item-pr-link a:focus-visible {
+      outline: 2px solid var(--ghost);
+      outline-offset: 2px;
+    }
+    
+    .item-reason {
+      font-size: 13px;
+      color: var(--dusk);
+      margin-top: 4px;
+    }
+    
+    .incident-item {
+      color: var(--rose);
+    }
+    
+    .incident-item .item-message {
+      font-size: 15px;
+    }
+    
+    .cost-section {
+      margin-bottom: 64px;
+    }
+    
+    .cost-bar-track {
+      width: 100%;
+      height: 2px;
+      background: var(--graphite);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 12px;
+    }
+    
+    .cost-bar-fill {
+      height: 100%;
+      background: var(--ghost);
+      border-radius: 999px;
+      width: 100.0%;
+    }
+    
+    .cost-text {
+      font-size: 15px;
+      color: var(--mist);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    
+    .cost-stats {
+      font-size: 13px;
+      color: var(--dusk);
+      margin-top: 8px;
+    }
+    
+    .lessons-list {
+      list-style: none;
+    }
+    
+    .lessons-list li {
+      margin-bottom: 12px;
+      font-size: 15px;
+      color: var(--mist);
+    }
+    
+    .empty-state {
+      font-size: 15px;
+      color: var(--dusk);
+    }
+    
+    .footer {
+      font-size: 13px;
+      color: var(--dusk);
+      margin-top: 100px;
+    }
+    
+    @media (max-width: 720px) {
+      body {
+        padding: 24px 20px;
+      }
+      
+      .headline {
+        font-size: 32px;
+      }
+    }
+    
+    @media (prefers-reduced-motion) {
+      * {
+        animation: none;
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="masthead">
+      <span class="masthead-title">The Night Shift Gazette</span>
+      <span class="masthead-date">Monday, December 21</span>
+    </div>
+    
+    <h1 class="headline">11 fixes merged and debt reduced by 10; 30 items parked mostly due to regex fixes</h1>
+    
+    
+    <div class="debt-section">
+      <div class="debt-bar-track">
+        <div class="debt-bar-remaining"></div>
+        <div class="debt-bar-paid"></div>
+      </div>
+      <div class="debt-meta">
+        Debt fell from 655 to 645 minutes. 11 fixes merged.
+      </div>
+    </div>
+    
+    
+    
+    <div class="section">
+      <h2 class="section-heading">Merged</h2>
+      <ul class="item-list">
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/plugins/douyu.py:102</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/6">#6</a></span>
+            </div>
+            <div class="item-rule-message">python:S4790: Make sure that hashing data is safe here.</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/plugins/vk.py:45</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/5">#5</a></span>
+            </div>
+            <div class="item-rule-message">python:S4790: Make sure that hashing data is safe here.</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">tests/utils/test_l10n.py:145</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/10">#10</a></span>
+            </div>
+            <div class="item-rule-message">python:S5863: Replace this assertion to not have the same actual and expected expression.</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/plugins/huya.py:154</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/4">#4</a></span>
+            </div>
+            <div class="item-rule-message">python:S4790: Make sure that hashing data is safe here.</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/stream/segmented/segmented.py:269</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/12">#12</a></span>
+            </div>
+            <div class="item-rule-message">python:S1763: Delete this unreachable code or refactor the code to make it reachable.</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/plugins/bbciplayer.py:105</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/7">#7</a></span>
+            </div>
+            <div class="item-rule-message">python:S4790: Make sure that hashing data is safe here.</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/plugins/twitcasting.py:123</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/8">#8</a></span>
+            </div>
+            <div class="item-rule-message">python:S4790: Make sure that hashing data is safe here.</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/plugins/nimotv.py:53</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/9">#9</a></span>
+            </div>
+            <div class="item-rule-message">python:S4790: Make sure that hashing data is safe here.</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">tests/utils/test_args.py:83</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/11">#11</a></span>
+            </div>
+            <div class="item-rule-message">python:S5863: Replace this assertion to not have the same actual and expected expression.</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/plugins/ustreamtv.py:160</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/13">#13</a></span>
+            </div>
+            <div class="item-rule-message">python:S1845: Rename field &quot;app_version&quot; to prevent any misunderstanding/clash with field &quot;APP_VERSION&quot; defined on line 75</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">tests/utils/test_args.py:216</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/15">#15</a></span>
+            </div>
+            <div class="item-rule-message">python:S5863: Replace this assertion to not have the same actual and expected expression.</div>
+          </li>
+        
+      </ul>
+    </div>
+    
+    
+    
+    <div class="section">
+      <h2 class="section-heading">Ready for your approval</h2>
+      <p class="empty-state" style="margin-bottom: 24px;">These passed the SonarQube quality gate but touch rules a human must sign off. Review and merge, or close.</p>
+      <ul class="item-list">
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/plugins/lnk.py:25</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/14">#14</a></span>
+            </div>
+            <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+          </li>
+        
+          <li class="item">
+            <div class="item-header">
+              <span class="item-location">src/streamlink/plugins/n13tv.py:28</span>
+              <span class="item-pr-link"><a href="https://github.com/DevJarvis11/streamlink/pull/16">#16</a></span>
+            </div>
+            <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+          </li>
+        
+      </ul>
+    </div>
+    
+    
+    <div class="section">
+      <h2 class="section-heading">Needs your coffee</h2>
+      
+        <ul class="item-list">
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/radiko.py:45</span>
+                
+              </div>
+              <div class="item-rule-message">python:S4790: Make sure that hashing data is safe here.</div>
+              <div class="item-reason">review rejected: The diff only fixes the hashlib.md5 call on line 46 but leaves the identical hashlib.md5 call on line 56 unchanged, resulting in an incomplete fix for the SonarQube issue.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/vinhlongtv.py:43</span>
+                
+              </div>
+              <div class="item-rule-message">python:S4790: Make sure that hashing data is safe here.</div>
+              <div class="item-reason">fix failed: empty diff</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/youtube.py:257</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: The fix is on line 251 but the SonarQube issue is flagged at line 257, so the diff does not address the exact stated issue location.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/cinergroup.py:41</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: The change from [^&quot;]* to [^&quot;]+ makes the regex no longer match URLs where the query string after .m3u8 is empty, changing the set of strings that can be matched.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/n13tv.py:25</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: The fix changes the pattern from .*?-/ (matching any characters lazily until a slash) to [^-]+-/ (matching one or more non-slash characters followed by slash), which fails to match empty paths like https://13tv.co.il// where the original would match.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/dogus.py:22</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">fix failed: I&#039;ll fix the regex performance issue in the dogus plugin by reading the file first to understand the problematic pattern.
+
+I can see the issue. Line 22 has the regex:
+```python
+_re_live_hls = re.compile(r&quot;\&#039;(https?://[^\&#039;]+/live/hls/[^\&#039;]+)\&#039;&#039;&quot;)
+```
+
+The issue is with `[^\&#039;]+` which can backtrack su</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/mangomolo.py:54</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: The fix changes behavior by using a negated character class [^&quot;&#039;] which cannot match URLs containing quotes, making it fail for inputs that the original regex would have matched.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/adultswim.py:30</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: unparseable review</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/hls.py:21</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">fix failed: I&#039;ll fix the regex performance issue in the HLS plugin. Let me start by examining the flagged regular expression.
+
+The regex at line 21 (inside the pattern starting at line 20) is:
+```python
+r&quot;(?P&lt;url&gt;[^/]+/\S+\.m3u8(?:\?\S*)?)(?:\s(?P&lt;params&gt;.+))?$&quot;
+```
+
+The issue is the overlapping quantifier `\S+</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/nowtvtr.py:22</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: The change from \S+ to [^/\s]+ and from \S+ to [^\s&#039;&quot;]+ could reject some strings that were previously matched, specifically URLs containing characters like quotes or other non-whitespace characters in those positions.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/cdnbg.py:115</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">fix failed: The SonarQube rule python:S8786 is reported for line 115. The issue is with the pattern `.+?` inside the quoted string `(?P&lt;url&gt;&quot;.+?&quot;)` - the `.+?` (one or more characters, non-greedy) combined with the quote delimiter can cause backtracking. The fix is to use `[^&quot;]+` instead, which matches one or m</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/mjunoon.py:43</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">fix failed: Looking at line 43, I see it&#039;s part of the `js_cipher_data_re` regex pattern. Let me continue searching for the actual problematic pattern. Let me look at lines around 43 more carefully:
+
+The regex at line 43 appears to be:
+```python
+r&#039;&lt;script src=&quot;(/static/js/main\.\w+\.chunk\.js)&quot;&gt;&lt;/script&gt;&#039;
+```
+
+</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/tv8.py:41</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">fix failed: I&#039;ll start by reading the flagged file to see the problematic regular expression.
+
+I can see the problematic regex on line 41:
+
+```python
+re.compile(r&quot;&quot;&quot;var\s+videoUrl\s*=\s*(?P&lt;q&gt;[&quot;&#039;])(?P&lt;hls_url&gt;https?://.*?\\.m3u8.*?)(?P=q)&quot;&quot;&quot;)
+```
+
+The issue is the overlapping quantifiers `.*?\.m3u8.*?` which ca</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/bfmtv.py:62</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: The fix changes the regex from &#039;.*&quot;data-account&quot;&#039; to &#039;[^&quot;]*&quot;data-account&quot;&#039; which matches different strings - the original allowed any characters including quotes before &#039;data-account&#039;, while the fix only allows non-quote characters, potentially missing valid input strings that the original would have matched.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/sportal.py:21</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: The diff changes the regex pattern to require at least one character before &#039;.m3u8&#039; using [^&quot;\&#039;.]+ instead of allowing zero characters with [^&quot;&#039;]+, which could fail to match valid URLs that start immediately with &#039;.m3u8&#039; and therefore changes observable behavior.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/dash.py:21</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: unparseable review</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/webbrowser/cdp/client.py:26</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: The change from (.+?)? to ([^\*?]+)? alters matching behavior: the original pattern matches any characters including backslashes, asterisks, and question marks in group 1, while the new pattern excludes those characters, changing which strings match and potentially breaking URL pattern parsing.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink_cli/argparser.py:45</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">fix failed: The regex in question is:
+```python
+_RE_OPTION = re.compile(r&quot;^(?P&lt;name&gt;[A-Za-z0-9-]+)(?:(?P&lt;op&gt;\s*=\s*|\s+)(?P&lt;value&gt;.*))?$&quot;)
+```
+
+The `.*` in the `value` group can cause backtracking when combined with the optional `(?:(?P&lt;op&gt;...))?`. Since `value` captures everything until the end of the string, </div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/utils/parse.py:63</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: The diff changes both occurrences of .*? to [^&gt;]*? and [^?]*? respectively, but only the first regex at line 63 matches the reported issue; changing both patterns may alter matching behavior and the fix may not preserve identical semantics for all valid XML declarations.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/utils/args.py:16</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: unparseable review</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">script/github-release.py:48</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">fix failed: I&#039;ll fix the regex performance issue in the GitHub release script. Let me first read the file to see the problematic regex.
+
+I can see the problematic regex at line 48. The issue is with `(?P&lt;name&gt;.+)\\s+` - the `.+\s+` pattern causes backtracking because the `.+` can match spaces that the `\\s+` th</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">build_backend/plugins_json.py:191</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: The diff shows changes at line 169 but the SonarQube issue is at line 191, suggesting this diff may not be addressing the exact issue location.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">build_backend/onbuild.py:62</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: unparseable review</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">tests/utils/test_args.py:215</span>
+                
+              </div>
+              <div class="item-rule-message">python:S5863: Replace this assertion to not have the same actual and expected expression.</div>
+              <div class="item-reason">review rejected: The fix only binds some expressions to variables while still comparing with freshly constructed objects on the other side, which doesn&#039;t fully address the SonarQube issue about having identical actual and expected expressions.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugin/plugin.py:109</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: The change from (\d+)? to (\d*) modifies behavior: the original optional group matches zero-or-more digits with group 3 capturing the entire digit sequence, while the new version captures an empty string when no digits are present, potentially changing the behavior for callers checking group(3).</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">docs/sphinxext/ext_argparse.py:38</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: The replacement regex uses a more complex pattern that may not match exactly the same strings as the original `.*?` with re.DOTALL flag, particularly when handling notes with only single newlines or notes at the very end of input.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/radiko.py:58</span>
+                
+              </div>
+              <div class="item-rule-message">python:S4790: Make sure that hashing data is safe here.</div>
+              <div class="item-reason">review rejected: The SonarQube issue is on line 58 which corresponds to the hashlib.md5 call in the _live method, but the diff only fixes the same pattern in the _timefree method leaving the actual issue unaddressed.</div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/cdnbg.py:118</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">fix failed: The issue is on line 118 with the regex pattern:
+```python
+r&quot;(src|file)\s*:\s*(?P&lt;q&gt;[&quot;\&#039;])(?P&lt;url&gt;(https?:)?//.+?m3u8.*?)(?P=q)&quot;
+```
+
+The super-linear backtracking comes from the pattern `.+?m3u8.*?` where the lazy `.+?` must match characters until `m3u8` is found, and then `.*?` matches everything </div>
+            </li>
+          
+            <li class="item">
+              <div class="item-header">
+                <span class="item-location">src/streamlink/plugins/mjunoon.py:47</span>
+                
+              </div>
+              <div class="item-rule-message">python:S8786: Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.</div>
+              <div class="item-reason">review rejected: unparseable review</div>
+            </li>
+          
+        </ul>
+      
+    </div>
+    
+    <div class="section">
+      <h2 class="section-heading">What went wrong</h2>
+      
+        <div class="empty-state">Nothing broke overnight.</div>
+      
+    </div>
+    
+    <div class="section cost-section">
+      <h2 class="section-heading">Cost</h2>
+      <div class="cost-text">$6.19 of $6.00 budget</div>
+      
+      <div class="cost-bar-track">
+        <div class="cost-bar-fill"></div>
+      </div>
+      
+      <div class="cost-stats">42 Tirion runs; 3.1 hours run</div>
+    </div>
+    
+    
+    <div class="section">
+      <h2 class="section-heading">Lessons</h2>
+      <ul class="lessons-list">
+        
+          <li>Regex fixes often change matching behavior - verify patterns preserve semantics before accepting</li>
+        
+          <li>Incomplete fixes that miss duplicate issue locations are a common rejection cause</li>
+        
+          <li>Target the exact line flagged by SonarQube rather than similar patterns nearby</li>
+        
+      </ul>
+    </div>
+    
+    
+    <div class="footer">
+      Made overnight by Moonlighter. Every change by Tirion, every merge passed SonarQube.
+    </div>
+  </div>
+</body>
+</html>

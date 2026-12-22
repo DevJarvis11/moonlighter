@@ -179,6 +179,7 @@ function createOpts(overrides: Partial<NightOptions> = {}): NightOptions {
     stopFile: "/tmp/STOP",
     budgetUsd: 10,
     maxPrsPerHour: 4,
+    maxAttemptsPerHour: 4,
     heartbeatMs: 5 * 60 * 1000,
     rescoutMs: 30 * 60 * 1000,
     now: () => nowMs,
@@ -783,6 +784,247 @@ describe("runNight", () => {
       const requeuedEvent = recordedEvents.find(e => e.kind === "item.requeued");
       expect(requeuedEvent).toBeDefined();
       expect(requeuedEvent!.data).toMatchObject({ issueKey: "TEST-REQUEUE", feedback: "" });
+    });
+  });
+
+  describe("pace attempts", () => {
+    it("waits when maxAttemptsPerHour is reached", async () => {
+      const { deps, fakeQueries } = setupFakes();
+      const item1 = createFakeWorkItem({ id: 1 });
+      const item2 = createFakeWorkItem({ id: 2 });
+      const item3 = createFakeWorkItem({ id: 3 });
+
+      vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+      vi.mocked(fakeQueries.nextQueued!)
+        .mockResolvedValueOnce(item1)
+        .mockResolvedValueOnce(item2)
+        .mockResolvedValueOnce(item3)
+        .mockResolvedValue(null);
+      vi.mocked(fakeQueries.getItem!)
+        .mockResolvedValueOnce({ ...item1, status: "merged" })
+        .mockResolvedValueOnce({ ...item2, status: "merged" })
+        .mockResolvedValueOnce({ ...item3, status: "merged" });
+
+      const resumeOrRunFn = vi.fn().mockResolvedValue({ status: "succeeded", resumed: false, steps: [] });
+      const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+      const postMergeFn = vi.fn().mockResolvedValue("ok");
+      const baselineFn = vi.fn().mockResolvedValue(true);
+
+      const opts = createOpts({
+        maxItems: 5,
+        maxAttemptsPerHour: 2,
+        heartbeatMs: 1000,
+        hours: 2,
+      });
+
+      await runNight({
+        ...deps,
+        scoutFn,
+        resumeOrRunFn,
+        q: fakeQueries,
+        baselineFn,
+        postMergeFn,
+      } as NightDeps, opts);
+
+      // Should have recorded pace.wait event
+      const paceWaitEvent = recordedEvents.find(e => e.kind === "pace.wait");
+      expect(paceWaitEvent).toBeDefined();
+      expect(paceWaitEvent!.data).toMatchObject({
+        attemptsInLastHour: 2,
+        maxAttemptsPerHour: 2,
+        waitMin: 60,
+      });
+
+      // Item3 should eventually be processed (after wait)
+      expect(resumeOrRunFn).toHaveBeenCalledTimes(3);
+    });
+
+    it("ignores attempt limit with untilEmpty true", async () => {
+      const { deps, fakeQueries } = setupFakes();
+      const item1 = createFakeWorkItem({ id: 1 });
+      const item2 = createFakeWorkItem({ id: 2 });
+      const item3 = createFakeWorkItem({ id: 3 });
+
+      vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+      vi.mocked(fakeQueries.nextQueued!)
+        .mockResolvedValueOnce(item1)
+        .mockResolvedValueOnce(item2)
+        .mockResolvedValueOnce(item3)
+        .mockResolvedValue(null);
+      vi.mocked(fakeQueries.getItem!)
+        .mockResolvedValueOnce({ ...item1, status: "merged" })
+        .mockResolvedValueOnce({ ...item2, status: "merged" })
+        .mockResolvedValueOnce({ ...item3, status: "merged" });
+
+      const resumeOrRunFn = vi.fn().mockResolvedValue({ status: "succeeded", resumed: false, steps: [] });
+      const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+      const postMergeFn = vi.fn().mockResolvedValue("ok");
+      const baselineFn = vi.fn().mockResolvedValue(true);
+
+      const opts = createOpts({
+        maxItems: 5,
+        maxAttemptsPerHour: 2,
+        heartbeatMs: 1000,
+        hours: 2,
+        untilEmpty: true,
+      });
+
+      await runNight({
+        ...deps,
+        scoutFn,
+        resumeOrRunFn,
+        q: fakeQueries,
+        baselineFn,
+        postMergeFn,
+      } as NightDeps, opts);
+
+      // Should NOT have recorded pace.wait event
+      const paceWaitEvent = recordedEvents.find(e => e.kind === "pace.wait");
+      expect(paceWaitEvent).toBeUndefined();
+
+      // All 3 items should be processed immediately
+      expect(resumeOrRunFn).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  describe("budget hold", () => {
+    it("enters hold loop when budget reached and continues heartbeats", async () => {
+      const { deps, fakeQueries } = setupFakes();
+      const item1 = createFakeWorkItem({ id: 1 });
+
+      vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+      vi.mocked(fakeQueries.nextQueued!)
+        .mockResolvedValueOnce(item1)
+        .mockResolvedValue(null);
+      vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...item1, status: "failed" });
+
+      const resumeOrRunFn = vi.fn().mockImplementation(() => {
+        // Simulate budget exceeded after first item
+        vi.mocked(fakeQueries.nightSpendUsd!).mockResolvedValue(0.6);
+        return Promise.reject(new Error("budget exceeded"));
+      });
+
+      const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+      // 3 hours, budget 0.5, heartbeat 10 min
+      const opts = createOpts({
+        maxItems: 5,
+        hours: 3,
+        budgetUsd: 0.5,
+        heartbeatMs: 10 * 60 * 1000,
+        untilEmpty: false,
+      });
+
+      const result = await runNight({
+        ...deps,
+        scoutFn,
+        resumeOrRunFn,
+        q: fakeQueries,
+      } as NightDeps, opts);
+
+      // Should have recorded budget.reached event
+      const budgetReachedEvent = recordedEvents.find(e => e.kind === "budget.reached");
+      expect(budgetReachedEvent).toBeDefined();
+      expect(budgetReachedEvent!.data).toMatchObject({
+        costUsd: 0.6,
+        budgetUsd: 0.5,
+      });
+
+      // Should have heartbeats with onHold: "budget"
+      const holdHeartbeats = recordedEvents.filter(e =>
+        e.kind === "heartbeat" && (e.data as Record<string, unknown>)["onHold"] === "budget"
+      );
+      expect(holdHeartbeats.length).toBeGreaterThan(0);
+
+      // Should finish with "budget"
+      expect(result.stoppedBy).toBe("budget");
+    });
+
+    it("finishes with stop_file when STOP appears during hold", async () => {
+      const { deps, fakeQueries } = setupFakes();
+      const item1 = createFakeWorkItem({ id: 1 });
+
+      vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+      vi.mocked(fakeQueries.nextQueued!)
+        .mockResolvedValueOnce(item1)
+        .mockResolvedValue(null);
+      vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...item1, status: "failed" });
+
+      const resumeOrRunFn = vi.fn().mockImplementation(() => {
+        vi.mocked(fakeQueries.nightSpendUsd!).mockResolvedValue(0.6);
+        return Promise.reject(new Error("budget exceeded"));
+      });
+
+      const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+      let heartbeatCount = 0;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const originalSleep = (_ms: number) => {
+        heartbeatCount++;
+        if (heartbeatCount >= 2) {
+          stopFileExists = true;
+        }
+        nowMs += 10 * 60 * 1000;
+        return Promise.resolve();
+      };
+
+      const opts = createOpts({
+        maxItems: 5,
+        hours: 3,
+        budgetUsd: 0.5,
+        heartbeatMs: 10 * 60 * 1000,
+        sleep: originalSleep,
+        untilEmpty: false,
+      });
+
+      const result = await runNight({
+        ...deps,
+        scoutFn,
+        resumeOrRunFn,
+        q: fakeQueries,
+      } as NightDeps, opts);
+
+      expect(result.stoppedBy).toBe("stop_file");
+    });
+
+    it("finishes immediately with budget when untilEmpty is true", async () => {
+      const { deps, fakeQueries } = setupFakes();
+      const item1 = createFakeWorkItem({ id: 1 });
+
+      vi.mocked(fakeQueries.inProgress!).mockResolvedValue([]);
+      vi.mocked(fakeQueries.nextQueued!)
+        .mockResolvedValueOnce(item1)
+        .mockResolvedValue(null);
+      vi.mocked(fakeQueries.getItem!).mockResolvedValue({ ...item1, status: "failed" });
+
+      const resumeOrRunFn = vi.fn().mockImplementation(() => {
+        vi.mocked(fakeQueries.nightSpendUsd!).mockResolvedValue(0.6);
+        return Promise.reject(new Error("budget exceeded"));
+      });
+
+      const scoutFn = vi.fn().mockResolvedValue({ found: 0, queued: 0 });
+
+      const opts = createOpts({
+        maxItems: 5,
+        hours: 3,
+        budgetUsd: 0.5,
+        heartbeatMs: 10 * 60 * 1000,
+        untilEmpty: true,
+      });
+
+      const result = await runNight({
+        ...deps,
+        scoutFn,
+        resumeOrRunFn,
+        q: fakeQueries,
+      } as NightDeps, opts);
+
+      // Should NOT have recorded budget.reached event
+      const budgetReachedEvent = recordedEvents.find(e => e.kind === "budget.reached");
+      expect(budgetReachedEvent).toBeUndefined();
+
+      // Should finish immediately with "budget"
+      expect(result.stoppedBy).toBe("budget");
     });
   });
 });

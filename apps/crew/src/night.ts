@@ -42,6 +42,7 @@ export interface NightOptions {
   stopFile: string;
   budgetUsd: number;
   maxPrsPerHour: number;
+  maxAttemptsPerHour: number;
   heartbeatMs: number;
   rescoutMs: number;
   untilEmpty?: boolean;
@@ -113,6 +114,30 @@ function createPrOpenedTracker() {
       const inWindow = events.filter((e) => e.timestamp > hourAgo);
       if (inWindow.length === 0) return null;
       return Math.min(...inWindow.map((e) => e.timestamp));
+    },
+  };
+}
+
+/**
+ * Track attempt timestamps for attempt rate limiting.
+ */
+function createAttemptTracker() {
+  const timestamps: number[] = [];
+
+  return {
+    timestamps,
+    add(ts: number) {
+      timestamps.push(ts);
+    },
+    countInLastHour(now: number): number {
+      const hourAgo = now - 60 * 60 * 1000;
+      return timestamps.filter((t) => t > hourAgo).length;
+    },
+    oldestInLastHour(now: number): number | null {
+      const hourAgo = now - 60 * 60 * 1000;
+      const inWindow = timestamps.filter((t) => t > hourAgo);
+      if (inWindow.length === 0) return null;
+      return Math.min(...inWindow);
     },
   };
 }
@@ -302,6 +327,9 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
   // Track PR openings for rate limiting
   const prOpenedTracker = createPrOpenedTracker();
 
+  // Track attempt starts for attempt rate limiting
+  const attemptTracker = createAttemptTracker();
+
   // Track metrics
   let merged = 0;
   let parked = 0;
@@ -358,18 +386,42 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
   }
 
   const startTime = now();
+  let lastHeartbeatTime = now();
+
+  // Helper to emit a heartbeat if enough time has passed
+  const emitHeartbeat = async (onHold?: "budget"): Promise<void> => {
+    if (now() - lastHeartbeatTime >= opts.heartbeatMs) {
+      const spend = await queries.nightSpendUsd(db, nightId);
+      const totalElapsedMs = now() - startTime;
+      const queuedCount = await queries.countQueued(db);
+      const heartbeatData: Record<string, unknown> = {
+        queued: queuedCount,
+        merged,
+        parked,
+        costUsd: spend,
+        elapsedMin: Math.floor(totalElapsedMs / 60000),
+      };
+      if (onHold) {
+        heartbeatData["onHold"] = onHold;
+      }
+      await recordEvent("heartbeat", heartbeatData);
+      lastHeartbeatTime = now();
+    }
+  };
 
   // Helper to check stop conditions (checked BEFORE each item)
-  const checkStopCondition = async (): Promise<NightSummary["stoppedBy"] | null> => {
+  const checkStopCondition = async (ignoreBudget = false): Promise<NightSummary["stoppedBy"] | null> => {
     // STOP file
     if (existsSync(opts.stopFile)) {
       return "stop_file";
     }
 
     // Budget
-    const spend = await queries.nightSpendUsd(db, nightId);
-    if (spend >= opts.budgetUsd) {
-      return "budget";
+    if (!ignoreBudget) {
+      const spend = await queries.nightSpendUsd(db, nightId);
+      if (spend >= opts.budgetUsd) {
+        return "budget";
+      }
     }
 
     // Time
@@ -384,6 +436,34 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
     }
 
     return null;
+  };
+
+  // Enter budget hold loop: wait until STOP file or time elapsed, emitting heartbeats
+  const enterBudgetHold = async (): Promise<NightSummary["stoppedBy"]> => {
+    const costUsd = await queries.nightSpendUsd(db, nightId);
+    const elapsedMin = Math.floor((now() - startTime) / 60000);
+    await recordEvent("budget.reached", { costUsd, budgetUsd: opts.budgetUsd, elapsedMin });
+
+    // Hold loop: sleep and emit heartbeats until STOP file or time elapsed
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- infinite loop requires while(true)
+    while (true) {
+      // Check for STOP file
+      if (existsSync(opts.stopFile)) {
+        return "stop_file";
+      }
+
+      // Check time elapsed
+      const elapsedMs = now() - startTime;
+      if (elapsedMs >= hoursMs) {
+        return "budget";
+      }
+
+      // Emit heartbeat with onHold
+      await emitHeartbeat("budget");
+
+      // Sleep one heartbeat interval
+      await sleep(opts.heartbeatMs);
+    }
   };
 
   // Finish night and return summary
@@ -476,7 +556,11 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
       }
     } catch (err) {
       if (err instanceof Error && err.message === "budget exceeded") {
-        return await finishNight("budget");
+        if (opts.untilEmpty) {
+          return await finishNight("budget");
+        }
+        const holdResult = await enterBudgetHold();
+        return await finishNight(holdResult);
       }
       const message = err instanceof Error ? err.message : String(err);
       await queries.updateItem(db, item.id, {
@@ -505,7 +589,6 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
   // Scout once, then loop
   await scoutFn({ sonar, github, db, cfg, nightId, log });
   let lastScoutTime = now();
-  let lastHeartbeatTime = now();
 
   // Process items from the queue
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- infinite loop requires while(true)
@@ -513,7 +596,8 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
     // Check stop conditions before each item
     const stopCondition = await checkStopCondition();
     if (stopCondition) {
-      return await finishNight(stopCondition);
+      const holdReason = stopCondition === "budget" && !opts.untilEmpty ? await enterBudgetHold() : stopCondition;
+      return await finishNight(holdReason);
     }
 
     // Take next queued item
@@ -532,21 +616,7 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
       }
 
       // Heartbeat while idle
-      const elapsedMs = now() - lastHeartbeatTime;
-      if (elapsedMs >= opts.heartbeatMs) {
-        const spend = await queries.nightSpendUsd(db, nightId);
-        const totalElapsedMs = now() - startTime;
-        const queuedCount = await queries.countQueued(db);
-        const heartbeatData = {
-          queued: queuedCount,
-          merged,
-          parked,
-          costUsd: spend,
-          elapsedMin: Math.floor(totalElapsedMs / 60000),
-        };
-        await recordEvent("heartbeat", heartbeatData);
-        lastHeartbeatTime = now();
-      }
+      await emitHeartbeat();
 
       // Re-scout when queue is empty
       if (now() - lastScoutTime >= opts.rescoutMs) {
@@ -560,20 +630,7 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
     }
 
     // Heartbeat check even when processing items
-    if (now() - lastHeartbeatTime >= opts.heartbeatMs) {
-      const spend = await queries.nightSpendUsd(db, nightId);
-      const totalElapsedMs = now() - startTime;
-      const queuedCount = await queries.countQueued(db);
-      const heartbeatData = {
-        queued: queuedCount,
-        merged,
-        parked,
-        costUsd: spend,
-        elapsedMin: Math.floor(totalElapsedMs / 60000),
-      };
-      await recordEvent("heartbeat", heartbeatData);
-      lastHeartbeatTime = now();
-    }
+    await emitHeartbeat();
 
     // PR rate limit check before running
     const prsInLastHour = prOpenedTracker.countInLastHour(now());
@@ -591,30 +648,65 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
             remaining -= sleepMs;
 
             // Check stop conditions during rate limit wait
-            const stopCondition = await checkStopCondition();
-            if (stopCondition) {
+            // Use ignoreBudget=true: budget stop should trigger hold loop, not immediate finish
+            const stopCondition = await checkStopCondition(true);
+            if (stopCondition && stopCondition !== "budget") {
               return await finishNight(stopCondition);
+            }
+            // If budget is hit, enter hold loop
+            if (stopCondition === "budget" && !opts.untilEmpty) {
+              const holdResult = await enterBudgetHold();
+              return await finishNight(holdResult);
             }
 
             // Emit heartbeat if needed
-            if (now() - lastHeartbeatTime >= opts.heartbeatMs) {
-              const spend = await queries.nightSpendUsd(db, nightId);
-              const totalElapsedMs = now() - startTime;
-              const queuedCount = await queries.countQueued(db);
-              const heartbeatData = {
-                queued: queuedCount,
-                merged,
-                parked,
-                costUsd: spend,
-                elapsedMin: Math.floor(totalElapsedMs / 60000),
-              };
-              await recordEvent("heartbeat", heartbeatData);
-              lastHeartbeatTime = now();
+            await emitHeartbeat();
+          }
+        }
+      }
+    }
+
+    // Attempt rate limit check (skip in untilEmpty mode)
+    if (!opts.untilEmpty) {
+      const attemptsInLastHour = attemptTracker.countInLastHour(now());
+      if (attemptsInLastHour >= opts.maxAttemptsPerHour) {
+        const oldestTs = attemptTracker.oldestInLastHour(now());
+        if (oldestTs !== null) {
+          const waitMs = oldestTs + 60 * 60 * 1000 - now();
+          if (waitMs > 0) {
+            const waitMin = Math.ceil(waitMs / 60000);
+            await recordEvent("pace.wait", { attemptsInLastHour, maxAttemptsPerHour: opts.maxAttemptsPerHour, waitMin });
+
+            // Wait in chunks, checking stop conditions
+            let remaining = waitMs;
+            while (remaining > 0) {
+              const sleepMs = Math.min(remaining, opts.heartbeatMs);
+              await sleep(sleepMs);
+              remaining -= sleepMs;
+
+              // Check stop conditions during attempt rate limit wait
+              const stopCondition = await checkStopCondition(true);
+              if (stopCondition) {
+                // "budget" case: enter hold loop unless untilEmpty
+                // Note: at this point stopCondition is truthy (budget/stop_file/time/max_items)
+                // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+                if (stopCondition === "budget" && !opts.untilEmpty) {
+                  const holdResult = await enterBudgetHold();
+                  return await finishNight(holdResult);
+                }
+                return await finishNight(stopCondition);
+              }
+
+              // Emit heartbeat if needed
+              await emitHeartbeat();
             }
           }
         }
       }
     }
+
+    // Track attempt start
+    attemptTracker.add(now());
 
     // Wrap runTirion to record costs for this item
     const originalRunTirion = fixDeps.runTirion.bind(fixDeps);
@@ -685,7 +777,11 @@ export async function runNight(deps: NightDeps, opts: NightOptions): Promise<Nig
       }
     } catch (err: unknown) {
       if (err instanceof Error && err.message === "budget exceeded") {
-        return await finishNight("budget");
+        if (opts.untilEmpty) {
+          return await finishNight("budget");
+        }
+        const holdResult = await enterBudgetHold();
+        return await finishNight(holdResult);
       }
       const message = err instanceof Error ? err.message : String(err);
       await queries.updateItem(db, item.id, {

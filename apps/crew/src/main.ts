@@ -381,6 +381,7 @@ async function main(): Promise<void> {
     stopFile: join(repoRoot, "STOP"),
     budgetUsd: budget,
     maxPrsPerHour: 4,
+    maxAttemptsPerHour: 4,
     heartbeatMs: 5 * 60 * 1000,
     rescoutMs: 30 * 60 * 1000,
     untilEmpty,
