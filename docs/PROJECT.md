@@ -700,7 +700,7 @@ The bake-off cost $2.75. Five issues is a small sample, so the lesson that matte
 | 22 Dec | Night 2: 7-hour unattended run |
 | 23 Dec | Demo video and submission |
 
-**Division of labour.** Tirion wrote all application code, in 85 headless runs; every prompt and its outcome is in `docs/tirion/`. Claude Code wrote the plan, the prompts, configuration and documentation, reviewed every diff, ran tests and debugged. Review caught real defects, including a reviewer stub that always fell back, a dashboard serving an unawaited promise, reports classifying items by current status, a hard-coded demo password that failed the gate, and a reviewer that approved removing a `yield`.
+**Division of labour.** Tirion wrote all application code, in 86 headless runs; every prompt and its outcome is in `docs/tirion/`. Claude Code wrote the plan, the prompts, configuration and documentation, reviewed every diff, ran tests and debugged. Review caught real defects, including a reviewer stub that always fell back, a dashboard serving an unawaited promise, reports classifying items by current status, a hard-coded demo password that failed the gate, and a reviewer that approved removing a `yield`.
 
 ## 28. Results
 

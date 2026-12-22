@@ -324,8 +324,10 @@ export function buildDashboardState(
     if (itemCheckpoints.length > 0) {
       const maxSuperstep = Math.max(...itemCheckpoints.map((c) => c.superstep));
       const atMaxSuperstep = itemCheckpoints.filter((c) => c.superstep === maxSuperstep);
-      cp = atMaxSuperstep.reduce((best, curr) =>
-        curr.completedNodeIds.length > best.completedNodeIds.length ? curr : best
+      cp = atMaxSuperstep.reduce(
+        (best, curr) =>
+          curr.completedNodeIds.length > best.completedNodeIds.length ? curr : best,
+        atMaxSuperstep[0],
       );
     }
     const phase = cp ? currentPhase(cp.completedNodeIds) : "prepare";
