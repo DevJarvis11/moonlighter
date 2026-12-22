@@ -76,6 +76,7 @@ export interface DashboardState {
     file: string;
     rule: string;
     status: string;
+    awaitingApproval: boolean;
   }>;
   timeline: Array<{
     at: Date;
@@ -308,6 +309,7 @@ export function buildDashboardState(
       file: item.file,
       rule: item.rule,
       status: item.status,
+      awaitingApproval: item.status === "parked" && (item.parkReason?.startsWith("awaiting approval") ?? false),
     }));
 
   // Compute current job
@@ -315,9 +317,19 @@ export function buildDashboardState(
   let nowJob: DashboardState["now"] = null;
 
   if (inProgressItem) {
-    const cp = checkpoints.find((c) => c.workItemId === inProgressItem.id);
-    const phase = cp?.phase ?? "";
-    const step = cp ? phaseToStep(phase) : "Unknown";
+    // Find checkpoints for this item and pick the one with highest superstep
+    // (if tie, pick the one with most completedNodeIds)
+    const itemCheckpoints = checkpoints.filter((c) => c.workItemId === inProgressItem.id);
+    let cp: typeof itemCheckpoints[0] | undefined;
+    if (itemCheckpoints.length > 0) {
+      const maxSuperstep = Math.max(...itemCheckpoints.map((c) => c.superstep));
+      const atMaxSuperstep = itemCheckpoints.filter((c) => c.superstep === maxSuperstep);
+      cp = atMaxSuperstep.reduce((best, curr) =>
+        curr.completedNodeIds.length > best.completedNodeIds.length ? curr : best
+      );
+    }
+    const phase = cp ? currentPhase(cp.completedNodeIds) : "prepare";
+    const step = phaseToStep(phase);
     const phases = ["prepare", "fix", "verify", "review", "open_pr", "gate", "merge"];
     const stepIndex = phases.indexOf(phase);
     nowJob = {
@@ -348,6 +360,21 @@ export function buildDashboardState(
     prs,
     timeline,
   };
+}
+
+export function currentPhase(completedNodeIds: string[]): string {
+  // Workflow order: the first of these not in completedNodeIds is the current phase
+  const workflow = ["prepare", "fix", "verify", "review", "decide_review", "open_pr", "gate", "merge", "final"];
+  for (const node of workflow) {
+    if (!completedNodeIds.includes(node)) {
+      // Map "decide_review" to "review" and "final" to "merge"
+      if (node === "decide_review") return "review";
+      if (node === "final") return "merge";
+      return node;
+    }
+  }
+  // All nodes completed
+  return "merge";
 }
 
 function phaseToStep(phase: string): string {

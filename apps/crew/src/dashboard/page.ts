@@ -1964,12 +1964,12 @@ export function renderDashboardPage(): string {
         for (const pr of liveState.prs) {
           let pillClass = "parked";
           if (pr.status === "merged") pillClass = "merged";
-          else if (pr.status === "parked" && pr.status.includes("awaiting approval")) pillClass = "awaiting";
+          else if (pr.awaitingApproval) pillClass = "awaiting";
           else if (pr.status === "failed") pillClass = "failed";
 
           html += '<div class="pr-item">';
           html += '<a href="' + pr.url + '" target="_blank" rel="noopener" class="pr-link">#' + pr.number + '</a>';
-          html += '<span class="pr-pill ' + pillClass + '">' + escapeHtml(pr.status) + '</span>';
+          html += '<span class="pr-pill ' + pillClass + '">' + (pr.awaitingApproval ? "awaiting approval" : escapeHtml(pr.status)) + '</span>';
           html += '</div>';
         }
         html += '</div>';
@@ -2250,7 +2250,7 @@ export function renderDashboardPage(): string {
           html += '<td><a href="' + pr.url + '" target="_blank" rel="noopener">#' + pr.number + '</a></td>';
           html += '<td class="file">' + escapeHtml(pr.file) + '</td>';
           html += '<td class="rule-col">' + escapeHtml(pr.rule) + '</td>';
-          html += '<td><span class="pr-pill ' + pillClass + '">' + escapeHtml(pr.status) + '</span></td>';
+          html += '<td><span class="pr-pill ' + pillClass + '">' + (pr.awaitingApproval ? "awaiting approval" : escapeHtml(pr.status)) + '</span></td>';
           html += '<td class="mono">' + pr.nightId + '</td>';
           html += '</tr>';
         }

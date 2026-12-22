@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildDashboardState } from "./state.js";
+import { buildDashboardState, currentPhase } from "./state.js";
 
 describe("buildDashboardState", () => {
   const baseCfg = {
@@ -61,9 +61,9 @@ describe("buildDashboardState", () => {
       checkpoints: [
         {
           workItemId: 1,
-          phase: "prepare",
+          phase: "after_superstep",
           superstep: 0,
-          completedNodeIds: [],
+          completedNodeIds: ["input"],
         },
       ],
     };
@@ -92,9 +92,9 @@ describe("buildDashboardState", () => {
       checkpoints: [
         {
           workItemId: 1,
-          phase: "fix",
-          superstep: 0,
-          completedNodeIds: [],
+          phase: "after_superstep",
+          superstep: 1,
+          completedNodeIds: ["input", "prepare"],
         },
       ],
     };
@@ -122,14 +122,16 @@ describe("buildDashboardState", () => {
       checkpoints: [
         {
           workItemId: 1,
-          phase: "verify",
-          superstep: 0,
-          completedNodeIds: [],
+          phase: "after_superstep",
+          superstep: 2,
+          completedNodeIds: ["input", "prepare", "fix"],
         },
       ],
     };
     const state = buildDashboardState(rows, baseCfg, new Date());
     expect(state.now?.step).toBe("Checking the diff and tests");
+    expect(state.now?.phase).toBe("verify");
+    expect(state.now?.stepIndex).toBe(2);
   });
 
   it("returns now with step from checkpoint for review phase", () => {
@@ -150,14 +152,16 @@ describe("buildDashboardState", () => {
       checkpoints: [
         {
           workItemId: 1,
-          phase: "review",
-          superstep: 0,
-          completedNodeIds: [],
+          phase: "after_superstep",
+          superstep: 3,
+          completedNodeIds: ["input", "prepare", "fix", "verify"],
         },
       ],
     };
     const state = buildDashboardState(rows, baseCfg, new Date());
     expect(state.now?.step).toBe("Reviewer agent reading");
+    expect(state.now?.phase).toBe("review");
+    expect(state.now?.stepIndex).toBe(3);
   });
 
   it("returns now with step from checkpoint for open_pr phase", () => {
@@ -178,14 +182,16 @@ describe("buildDashboardState", () => {
       checkpoints: [
         {
           workItemId: 1,
-          phase: "open_pr",
-          superstep: 0,
-          completedNodeIds: [],
+          phase: "after_superstep",
+          superstep: 5,
+          completedNodeIds: ["input", "prepare", "fix", "verify", "review", "decide_review"],
         },
       ],
     };
     const state = buildDashboardState(rows, baseCfg, new Date());
     expect(state.now?.step).toBe("Opening PR");
+    expect(state.now?.phase).toBe("open_pr");
+    expect(state.now?.stepIndex).toBe(4);
   });
 
   it("returns now with step from checkpoint for gate phase", () => {
@@ -206,9 +212,9 @@ describe("buildDashboardState", () => {
       checkpoints: [
         {
           workItemId: 1,
-          phase: "gate",
-          superstep: 0,
-          completedNodeIds: [],
+          phase: "after_superstep",
+          superstep: 6,
+          completedNodeIds: ["input", "prepare", "fix", "verify", "review", "decide_review", "open_pr"],
         },
       ],
     };
@@ -236,14 +242,16 @@ describe("buildDashboardState", () => {
       checkpoints: [
         {
           workItemId: 1,
-          phase: "merge",
-          superstep: 0,
-          completedNodeIds: [],
+          phase: "after_superstep",
+          superstep: 7,
+          completedNodeIds: ["input", "prepare", "fix", "verify", "review", "decide_review", "open_pr", "gate"],
         },
       ],
     };
     const state = buildDashboardState(rows, baseCfg, new Date());
     expect(state.now?.step).toBe("Merging");
+    expect(state.now?.phase).toBe("merge");
+    expect(state.now?.stepIndex).toBe(6);
   });
 
   it("computes counts for merged, parked, failed, queued", () => {
@@ -377,6 +385,7 @@ describe("buildDashboardState", () => {
       file: "file1.ts",
       rule: "rule1",
       status: "merged",
+      awaitingApproval: false,
     });
     expect(state.prs[1]).toEqual({
       number: 43,
@@ -385,6 +394,7 @@ describe("buildDashboardState", () => {
       file: "file2.ts",
       rule: "rule2",
       status: "parked",
+      awaitingApproval: false,
     });
   });
 
@@ -583,6 +593,21 @@ describe("buildDashboardState", () => {
     expect(state.counts.parked).toBe(2);
   });
 
+  it("sets awaitingApproval true when PR is parked with awaiting approval reason", () => {
+    const rows = {
+      ...baseRows,
+      items: [
+        { id: 1, issueKey: "TEST-1", rule: "r1", file: "f1.ts", status: "parked", prNumber: 1, effortMin: 5, parkReason: "awaiting approval: quality gate passed" },
+        { id: 2, issueKey: "TEST-2", rule: "r2", file: "f2.ts", status: "parked", prNumber: 2, effortMin: 5, parkReason: "merge conflict" },
+        { id: 3, issueKey: "TEST-3", rule: "r3", file: "f3.ts", status: "merged", prNumber: 3, effortMin: 5, parkReason: null },
+      ],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.prs[0].awaitingApproval).toBe(true);
+    expect(state.prs[1].awaitingApproval).toBe(false);
+    expect(state.prs[2].awaitingApproval).toBe(false);
+  });
+
   it("tracks lastActivityAt as the newest event at", () => {
     const rows = {
       ...baseRows,
@@ -754,14 +779,136 @@ describe("buildDashboardState", () => {
       checkpoints: [
         {
           workItemId: 1,
-          phase: "unknown_phase",
+          phase: "after_superstep",
           superstep: 0,
-          completedNodeIds: [],
+          // All workflow nodes completed -> returns "merge" phase with stepIndex 6
+          completedNodeIds: ["prepare", "fix", "verify", "review", "decide_review", "open_pr", "gate", "merge", "final"],
         },
       ],
     };
     const state = buildDashboardState(rows, baseCfg, new Date());
-    expect(state.now?.phase).toBe("unknown_phase");
-    expect(state.now?.stepIndex).toBe(-1);
+    expect(state.now?.phase).toBe("merge");
+    expect(state.now?.stepIndex).toBe(6);
+  });
+});
+
+describe("currentPhase", () => {
+  it("returns prepare for empty completedNodeIds", () => {
+    expect(currentPhase([])).toBe("prepare");
+  });
+
+  it("returns prepare for only input completed", () => {
+    expect(currentPhase(["input"])).toBe("prepare");
+  });
+
+  it("returns fix for input and prepare completed", () => {
+    expect(currentPhase(["input", "prepare"])).toBe("fix");
+  });
+
+  it("returns review when decide_review pending (maps to review)", () => {
+    expect(currentPhase(["input", "prepare", "fix", "verify", "review"])).toBe("review");
+  });
+
+  it("returns open_pr after decide_review completed", () => {
+    expect(currentPhase(["input", "prepare", "fix", "verify", "review", "decide_review"])).toBe("open_pr");
+  });
+
+  it("returns merge when all through gate completed", () => {
+    expect(currentPhase(["input", "prepare", "fix", "verify", "review", "decide_review", "open_pr", "gate"])).toBe("merge");
+  });
+
+  it("returns merge when all through final completed", () => {
+    expect(currentPhase(["input", "prepare", "fix", "verify", "review", "decide_review", "open_pr", "gate", "merge", "final"])).toBe("merge");
+  });
+});
+
+describe("buildDashboardState checkpoint selection", () => {
+  const baseCfg = {
+    target: { owner: "testowner", repo: "testrepo" },
+  };
+
+  const baseRows = {
+    night: {
+      id: "2025-01-15-1200",
+      startedAt: new Date("2025-01-15T12:00:00Z"),
+      endedAt: null,
+      status: "running",
+    },
+    items: [] as Array<{
+      id: number;
+      issueKey: string;
+      rule: string;
+      file: string;
+      status: string;
+      prNumber: number | null;
+      effortMin: number;
+      parkReason: string | null;
+    }>,
+    events: [] as Array<{ kind: string; data: unknown; workItemId: number | null; at: Date }>,
+    checkpoints: [] as Array<{
+      workItemId: number;
+      phase: string;
+      superstep: number;
+      completedNodeIds: string[];
+    }>,
+  };
+
+  it("picks checkpoint with highest superstep, then most completedNodeIds", () => {
+    const rows = {
+      ...baseRows,
+      items: [
+        {
+          id: 1,
+          issueKey: "TEST-1",
+          rule: "test-rule",
+          file: "src/test.ts",
+          status: "in_progress",
+          prNumber: null,
+          effortMin: 5,
+          parkReason: null,
+        },
+      ],
+      checkpoints: [
+        {
+          workItemId: 1,
+          phase: "after_superstep",
+          superstep: 2,
+          completedNodeIds: ["input", "prepare", "fix"],
+        },
+        {
+          workItemId: 1,
+          phase: "after_superstep",
+          superstep: 6,
+          completedNodeIds: ["input", "prepare", "fix", "verify", "review", "decide_review", "open_pr"],
+        },
+      ],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.now?.phase).toBe("gate");
+    expect(state.now?.step).toBe("Waiting for SonarQube");
+    expect(state.now?.stepIndex).toBe(5);
+  });
+
+  it("returns prepare phase for in_progress item with no checkpoint", () => {
+    const rows = {
+      ...baseRows,
+      items: [
+        {
+          id: 1,
+          issueKey: "TEST-1",
+          rule: "test-rule",
+          file: "src/test.ts",
+          status: "in_progress",
+          prNumber: null,
+          effortMin: 5,
+          parkReason: null,
+        },
+      ],
+      checkpoints: [],
+    };
+    const state = buildDashboardState(rows, baseCfg, new Date());
+    expect(state.now?.phase).toBe("prepare");
+    expect(state.now?.step).toBe("Preparing worktree");
+    expect(state.now?.stepIndex).toBe(0);
   });
 });

@@ -644,7 +644,7 @@ Defaults: 7 hours, $10 budget, 50 items, 4 PRs per hour, heartbeat every 5 minut
 | Scripts | 20 tests for the run-log verifier |
 | CI | GitHub Actions on every push: install, lint, typecheck, tests with coverage, verifier tests, SonarQube Cloud scan |
 
-At the time of writing: **465 tests pass** (424 crew, 12 database, 9 shared, 20 run-log verifier), coverage on new code is about **88%**, and the SonarQube quality gate on `main` is **passing** with A ratings and no bugs or vulnerabilities.
+At the time of writing: **476 tests pass** (435 crew, 12 database, 9 shared, 20 run-log verifier), coverage on new code is about **83%**, and the SonarQube quality gate on `main` is **passing** with A ratings and no bugs or vulnerabilities.
 
 ## 25. Deployment and operations
 
@@ -700,15 +700,15 @@ The bake-off cost $2.75. Five issues is a small sample, so the lesson that matte
 | 22 Dec | Night 2: 7-hour unattended run |
 | 23 Dec | Demo video and submission |
 
-**Division of labour.** Tirion wrote all application code, in 83 headless runs; every prompt and its outcome is in `docs/tirion/`. Claude Code wrote the plan, the prompts, configuration and documentation, reviewed every diff, ran tests and debugged. Review caught real defects, including a reviewer stub that always fell back, a dashboard serving an unawaited promise, reports classifying items by current status, a hard-coded demo password that failed the gate, and a reviewer that approved removing a `yield`.
+**Division of labour.** Tirion wrote all application code, in 85 headless runs; every prompt and its outcome is in `docs/tirion/`. Claude Code wrote the plan, the prompts, configuration and documentation, reviewed every diff, ran tests and debugged. Review caught real defects, including a reviewer stub that always fell back, a dashboard serving an unawaited promise, reports classifying items by current status, a hard-coded demo password that failed the gate, and a reviewer that approved removing a `yield`.
 
 ## 28. Results
 
 | Measure | Result |
 |---|---|
 | Live trial | 3 issues, 3 PRs merged on the fork ([#1](https://github.com/DevJarvis11/streamlink/pull/1), [#2](https://github.com/DevJarvis11/streamlink/pull/2), [#3](https://github.com/DevJarvis11/streamlink/pull/3)); debt 675 → 655 minutes; $0.27 |
-| Quality gate on this repository | Passing on `main`, coverage about 88% |
-| Tests | 465 passing (424 crew, 12 database, 9 shared, 20 run-log verifier) |
+| Quality gate on this repository | Passing on `main`, coverage on new code about 83% |
+| Tests | 476 passing (435 crew, 12 database, 9 shared, 20 run-log verifier) |
 | Pull-the-plug | 5 of 5 checks pass |
 | Night 1 (21 Dec, 22:34 → 01:42 IST) | 42 Tirion attempts; 13 PRs; 11 merged (#4–#13, #15); 2 awaiting approval (#14, #16); 0 reverts; debt 655 → 645 minutes; 20 diffs rejected by the reviewer, 9 failed attempts; stopped by its $6 budget after 3 h 7 min |
 | Night 2 (22 Dec, 10:01 → 17:01 IST) | 7 h 0 min unattended, largest log gap 5 min, `pnpm verify:run` passes; 3 eligible regex issues all parked by the safeguards in the first 3 minutes; then on duty for 7 hours (81 heartbeats, 14 SonarQube scouts); 0 merges, debt held at 645 minutes; $0.63 |

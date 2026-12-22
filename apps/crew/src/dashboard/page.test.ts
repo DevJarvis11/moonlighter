@@ -98,6 +98,11 @@ describe("renderDashboardPage", () => {
     expect(html).toContain("overflow-x: auto");
   });
 
+  it("shows awaiting approval text in browser script for PR pills", () => {
+    const html = renderDashboardPage();
+    expect(html).toContain("awaiting approval");
+  });
+
   it("hides Rule column under 600px", () => {
     const html = renderDashboardPage();
     expect(html).toContain(".rule-col");
