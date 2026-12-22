@@ -1,0 +1,4 @@
+Bug in apps/crew/src/dashboard/page.ts (browser script): clicking a tab throws "history.replaceState is not a function" and the tab never switches, because the script declares `let history = null;` (around line 1405) for the History data, which shadows the browser's window.history.
+Fix: rename that variable and every use of it to `historyData` (do not touch `history.replaceState` / any browser History API call; make those calls `window.history.replaceState(...)` explicitly). Touch only page.ts and page.test.ts. Never run inline-code commands.
+Add a page test asserting the page script contains no declaration named `history` (no match for /\b(let|const|var)\s+history\b/) and uses `window.history.replaceState`.
+Run `pnpm --filter @moonlighter/crew exec vitest run src/dashboard/page.test.ts --testTimeout=8000` and `npx eslint apps/crew/src/dashboard/page.ts apps/crew/src/dashboard/page.test.ts`.

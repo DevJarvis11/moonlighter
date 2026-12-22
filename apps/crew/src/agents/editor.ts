@@ -41,6 +41,7 @@ RULES:
 2. Lessons: 0-3 items, each <= 140 characters, concrete things learned from parked/failed items
 3. Use ONLY the facts provided - never invent numbers
 4. If nothing failed or was parked, lessons should be an empty array
+5. Use the numbers in "counts" and "debtReduced" exactly; never count the arrays yourself.
 
 Respond with ONLY ONE LINE of JSON:
 {"headline":"<string>","lessons":["<string>",...]}
@@ -135,6 +136,23 @@ function parseEditorOutput(text: string): { headline: string; lessons: string[] 
 }
 
 /**
+ * Extracts all integers from a headline and checks if each is in the allowed list.
+ */
+export function headlineNumbersOk(headline: string, allowed: number[]): boolean {
+  const nums = headline.match(/\d+/g);
+  if (!nums) {
+    return true; // No numbers found
+  }
+  const allowedSet = new Set(allowed);
+  for (const num of nums) {
+    if (!allowedSet.has(parseInt(num, 10))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * Generates a deterministic fallback editorial when the agent fails or returns invalid output.
  */
 export function fallbackEditorial(data: { 
@@ -149,6 +167,10 @@ export function fallbackEditorial(data: {
   let headline: string;
   if (n === 0) {
     headline = "A quiet night: no fixes merged.";
+  } else if (n === 1) {
+    headline = `Overnight the crew merged 1 fix and paid down ${String(debtReduction)} minutes of debt.`;
+  } else if (debtReduction <= 0) {
+    headline = `Overnight the crew merged ${String(n)} fixes.`;
   } else {
     headline = `Overnight the crew merged ${String(n)} fixes and paid down ${String(debtReduction)} minutes of debt.`;
   }
@@ -183,6 +205,7 @@ export async function writeEditorial(
     parked: { file: string; rule: string; reason: string | null }[];
     failed: { file: string; rule: string; reason: string | null }[];
     incidents: { issueKey: string; prNumber: number; revertPr: number | null }[];
+    awaitingApproval?: { file: string; rule: string }[];
     costUsd: number;
     budgetUsd: number;
     hours: number;
@@ -190,6 +213,16 @@ export async function writeEditorial(
 ): Promise<EditorResult> {
   try {
     // Build the facts JSON for the agent
+    const awaitingApprovalCount = data.awaitingApproval?.length ?? 0;
+    const counts = {
+      merged: data.merged.length,
+      parked: data.parked.length,
+      failed: data.failed.length,
+      awaitingApproval: awaitingApprovalCount,
+      incidents: data.incidents.length,
+    };
+    const debtReduced = data.debtBefore - data.debtAfter;
+    
     const facts = {
       date: new Date().toISOString().split('T')[0],
       merged: data.merged.map(m => ({ file: m.file, rule: m.rule, message: m.message, pr: m.prNumber })),
@@ -198,6 +231,8 @@ export async function writeEditorial(
       incidents: data.incidents,
       debtBefore: data.debtBefore,
       debtAfter: data.debtAfter,
+      counts,
+      debtReduced,
       costUsd: data.costUsd,
       budgetUsd: data.budgetUsd,
       hours: data.hours,
@@ -237,6 +272,31 @@ export async function writeEditorial(
     
     if (!parsed) {
       return fallbackEditorial(data);
+    }
+    
+    // Validate headline numbers against allowed values
+    const year = new Date(facts.date).getFullYear();
+    const hoursRounded = Math.round(data.hours);
+    const allowed = [
+      counts.merged,
+      counts.parked,
+      counts.failed,
+      counts.awaitingApproval,
+      counts.incidents,
+      data.debtBefore,
+      data.debtAfter,
+      debtReduced,
+      hoursRounded,
+      counts.parked + counts.failed,
+      year,
+    ];
+    
+    if (!headlineNumbersOk(parsed.headline, allowed)) {
+      return {
+        headline: fallbackEditorial(data).headline,
+        lessons: parsed.lessons,
+        source: "agent" as const,
+      };
     }
     
     return {

@@ -9,7 +9,7 @@ tirion --prompt @<prompt>.md --cd <repo> --format result-json \
 
 Model: GLM 5 (`zai.glm-5`) on Amazon Bedrock through the Mantle endpoint. Claude Code wrote each prompt, then checked Tirion's change with lint, typecheck, the full test suite and live runs, and wrote the next prompt from what failed. Prompts are in [`prompts/`](prompts/). Tirion reports `incomplete` or `failed` when it stops before its own final check passes (often because its sandbox has no network or database); Claude Code then ran that check outside the sandbox and sent the exact errors back.
 
-**56 runs, $113.07 of model spend by Tirion's own local cost estimate** (token counts reported by the provider, priced at the configured GLM 5 rates; the AWS bill is the authoritative figure).
+**83 runs, $160.15 of model spend by Tirion's own local cost estimate** (token counts reported by the provider, priced at the configured GLM 5 rates; the AWS bill is the authoritative figure).
 
 | Run | Outcome | Time | Tool calls | Input tokens | Output tokens | Cost |
 |---|---|---|---|---|---|---|
@@ -69,3 +69,30 @@ Model: GLM 5 (`zai.glm-5`) on Amazon Bedrock through the Mantle endpoint. Claude
 | `task-demo-url` | completed | 8m 50s | 38 | 1,336,240 | 8,364 | $1.64 |
 | `task-dash-async` | incomplete | 14m 54s | 34 | 892,900 | 5,840 | $1.09 |
 | `task-dash-data` | completed | 8m 55s | 60 | 2,951,447 | 13,242 | $3.59 |
+| `task-log-clarity` | completed | 6m 36s | 28 | 503,539 | 4,754 | $0.62 |
+| `task-verify-run` | failed | 1m 43s | 24 | 488,042 | 8,818 | $0.62 |
+| `task-approval-only` | failed | 12m 51s | 46 | 3,394,106 | 21,183 | $4.15 |
+| `task-approval-fixtures` | incomplete | 4m 13s | 32 | 917,467 | 5,822 | $1.12 |
+| `task-lint-tests` | completed | 47s | 16 | 326,768 | 1,921 | $0.40 |
+| `dash2-c-explainer` | completed | 3m 48s | 37 | 1,062,553 | 15,433 | $1.33 |
+| `dash2-c-fix` | completed | 2m 06s | 47 | 1,547,017 | 8,878 | $1.89 |
+| `dash2-c-fix2` | completed | 1m 05s | 15 | 406,729 | 4,730 | $0.51 |
+| `dash2-a-control` | cancelled | 14m 02s | 66 | 3,865,872 | 29,131 | $4.75 |
+| `dash2-c-fix3` | completed | 49s | 14 | 412,825 | 2,618 | $0.51 |
+| `dash2-a-fix` | incomplete | 13m 05s | 83 | 4,100,422 | 14,321 | $4.98 |
+| `dash2-d-logs` | completed | 11m 58s | 124 | 9,132,877 | 31,068 | $11.08 |
+| `dash2-b-page` | failed | 3m 12s | 21 | 750,398 | 20,333 | $0.98 |
+| `dash2-f-page-fix` | failed | 1m 14s | 33 | 638,551 | 4,807 | $0.78 |
+| `dash2-e-error` | incomplete | 10m 00s | 22 | 716,774 | 5,757 | $0.88 |
+| `dash2-f2` (rerun; its prompt file was not kept) | failed | 1m 07s | 31 | 812,244 | 4,067 | $0.99 |
+| `dash2-g` | completed | 10m 16s | 53 | 1,510,694 | 5,235 | $1.83 |
+| `dash2-h` | completed | 1m 04s | 23 | 383,301 | 3,055 | $0.47 |
+| `dash2-i` | completed | 28s | 10 | 136,049 | 1,519 | $0.17 |
+| `dash2-j` | completed | 6m 48s | 31 | 988,905 | 4,937 | $1.21 |
+| `dash2-k` | failed | 1m 04s | 24 | 423,397 | 4,031 | $0.52 |
+| `dash2-l` | completed | 7m 57s | 51 | 2,374,338 | 15,444 | $2.91 |
+| `dash2-m` | completed | 1m 19s | 27 | 585,200 | 5,270 | $0.72 |
+| `dash2-n` | completed | 34s | 15 | 192,645 | 2,638 | $0.24 |
+| `night2-pace-hold` | failed | 4m 58s | 48 | 2,199,976 | 12,552 | $2.69 |
+| `report-polish` | completed | 1m 23s | 10 | 302,783 | 4,953 | $0.38 |
+| `editor-counts` | failed | 1m 04s | 13 | 274,131 | 4,395 | $0.35 |

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { renderReport, type Editorial } from "./render.js";
+import { renderReport, type Editorial, debtPart, mergedPart, shortReason } from "./render.js";
 import type { ReportData } from "./data.js";
 
 function makeData(overrides: Partial<ReportData> = {}): ReportData {
@@ -32,6 +32,53 @@ function makeEditorial(overrides: Partial<Editorial> = {}): Editorial {
     ...overrides,
   };
 }
+
+describe("debtPart", () => {
+  it("returns 'fell' when after < before", () => {
+    expect(debtPart(655, 645)).toBe("Debt fell from 655 to 645 minutes.");
+  });
+  
+  it("returns 'rose' when after > before", () => {
+    expect(debtPart(645, 650)).toBe("Debt rose from 645 to 650 minutes.");
+  });
+  
+  it("returns 'held' when equal", () => {
+    expect(debtPart(645, 645)).toBe("Debt held at 645 minutes.");
+  });
+});
+
+describe("mergedPart", () => {
+  it("returns singular for 1", () => {
+    expect(mergedPart(1)).toBe("1 fix merged.");
+  });
+  
+  it("returns plural for 0", () => {
+    expect(mergedPart(0)).toBe("0 fixes merged.");
+  });
+  
+  it("returns plural for 11", () => {
+    expect(mergedPart(11)).toBe("11 fixes merged.");
+  });
+});
+
+describe("shortReason", () => {
+  it("leaves short reason unchanged", () => {
+    expect(shortReason("review rejected: short")).toBe("review rejected: short");
+  });
+  
+  it("collapses whitespace and removes code fences", () => {
+    const longReason = `This is a very long reason that spans multiple lines and contains a code fence:\n\n\`\`\`python\ndef example():\n    return 42\n\`\`\`\n\nAnd more text after that to make it longer than 160 characters so we can test the truncation logic properly and ensure it works as expected in all cases.`;
+    const result = shortReason(longReason);
+    expect(result.length).toBeLessThanOrEqual(161);
+    expect(result).toContain("…");
+    expect(result).not.toContain("\n");
+    expect(result).not.toContain("```");
+  });
+  
+  it("removes backticks", () => {
+    expect(shortReason("use `backticks` here")).toBe("use backticks here");
+  });
+});
 
 describe("renderReport", () => {
   it("contains the headline", () => {
@@ -228,6 +275,16 @@ describe("renderReport", () => {
       
       expect(html).toContain("Debt fell from 675 to 600 minutes. 5 fixes merged.");
       expect(html).not.toContain("→");
+    });
+    
+    it("renders 'Debt held at' when debtBefore equals debtAfter", () => {
+      const data = makeData({ debtBefore: 645, debtAfter: 645, merged: [] });
+      const { html, md } = renderReport(data, makeEditorial());
+      
+      expect(html).toContain("Debt held at 645 minutes.");
+      expect(html).not.toContain("fell");
+      expect(md).toContain("**Debt held at 645 minutes.**");
+      expect(md).not.toContain("fell");
     });
     
     it("tracks the nights starting debt as graphite background", () => {

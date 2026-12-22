@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseEditorOutput, fallbackEditorial, editorSpec, writeEditorial } from "./editor.js";
+import { parseEditorOutput, fallbackEditorial, editorSpec, writeEditorial, headlineNumbersOk } from "./editor.js";
 import { scriptedModel } from "@future-agi/omega-core/testing";
 
 describe("parseEditorOutput", () => {
@@ -133,6 +133,45 @@ describe("fallbackEditorial", () => {
     
     expect(result.lessons.length).toBe(3);
   });
+  
+  it("handles 1 merged fix with debt reduction", () => {
+    const data = {
+      merged: new Array(1),
+      debtBefore: 10,
+      debtAfter: 5,
+      parked: [],
+    };
+    const result = fallbackEditorial(data);
+    
+    expect(result.headline).toBe("Overnight the crew merged 1 fix and paid down 5 minutes of debt.");
+    expect(result.source).toBe("fallback");
+  });
+  
+  it("handles multiple fixes with no debt reduction", () => {
+    const data = {
+      merged: new Array(3),
+      debtBefore: 100,
+      debtAfter: 100,
+      parked: [],
+    };
+    const result = fallbackEditorial(data);
+    
+    expect(result.headline).toBe("Overnight the crew merged 3 fixes.");
+  });
+});
+
+describe("headlineNumbersOk", () => {
+  it("returns true when all numbers are allowed", () => {
+    expect(headlineNumbersOk("11 fixes merged; 29 parked", [11, 29, 10])).toBe(true);
+  });
+  
+  it("returns false when a number is not allowed", () => {
+    expect(headlineNumbersOk("11 fixes merged; 30 parked", [11, 29, 10])).toBe(false);
+  });
+  
+  it("returns true when no numbers are present", () => {
+    expect(headlineNumbersOk("No numbers here", [])).toBe(true);
+  });
 });
 
 describe("editorSpec", () => {
@@ -245,5 +284,26 @@ describe("writeEditorial", () => {
 
     expect(result.source).toBe("agent");
     expect(result.headline).toBe("Parsed correctly");
+  });
+  
+  it("replaces headline with fallback when numbers are wrong", async () => {
+    const model = scriptedModel({
+      id: "test-model",
+      turns: ['{"headline":"13 fixes merged","lessons":["a"]}'],
+    });
+    
+    const dataWith2Merged = {
+      ...baseData,
+      merged: [
+        { file: "src/a.ts", rule: "javascript:S111", message: "Issue A", prNumber: null },
+        { file: "src/b.ts", rule: "javascript:S222", message: "Issue B", prNumber: null },
+      ],
+    };
+
+    const result = await writeEditorial(model, dataWith2Merged);
+
+    expect(result.source).toBe("agent");
+    expect(result.lessons).toEqual(["a"]);
+    expect(result.headline).toBe("Overnight the crew merged 2 fixes and paid down 5 minutes of debt.");
   });
 });

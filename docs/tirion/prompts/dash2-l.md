@@ -1,0 +1,16 @@
+Visual clean-up of Mission Control. Change only the CSS and markup in apps/crew/src/dashboard/page.ts (and page.test.ts if a test needs updating). Do not change behaviour, routes, element ids, data-action attributes or the explainer module. Never run inline-code commands or write outside the repo.
+Goal: clean, minimal, Apple-like. Keep the colour variables and fonts.
+1. No visible scrollbars anywhere (page and inner panels), but scrolling must still work:
+   `html, body, * { scrollbar-width: none; -ms-overflow-style: none; } *::-webkit-scrollbar { width: 0; height: 0; display: none; }`
+   and `body { overflow-x: hidden; }`. Make sure nothing is wider than the container at 1440, 1366, 1024, 768 and 390 px (tables stay inside their overflow wrappers; long paths and the verify command wrap with `overflow-wrap: anywhere`).
+   Inner scroll areas (live feed, run log): keep the max-height, and add a soft fade at the bottom edge with `mask-image: linear-gradient(to bottom, black 85%, transparent)` so the cut-off reads as intentional.
+2. One spacing scale (8 px grid), used everywhere: container padding 40px desktop / 20px under 600px; 48px between major sections; panels padding 24px (20px on phones); 16px between items inside a panel; 8px between a label and its value; panel heading to content 16px. Remove one-off margins that break this.
+3. Panels: one style for all of them (control panel, number cards, feed, up next, PRs, run log, proof, history tables): background var(--graphite), border 1px solid rgba(238,234,248,0.06), radius 16px, no shadow. Small inner elements (inputs, code boxes, pills) radius 10px.
+4. Hero: headline and control panel aligned to the same top line; no large empty area under the headline: put the subline and, when idle, a compact last-night line (merged, debt before → after, spend) under the headline, 8px apart.
+5. Outcomes card: instead of one long bold sentence, show five rows (Merged, Awaiting approval, Parked, Failed, Queued) with the label in --dusk 13px on the left and the number in --mist 15px tabular on the right.
+6. Pipeline: step circles 14px (active 16px with a 4px ghost ring), labels 12px --dusk (active --ghost), connecting line 1px rgba(238,234,248,0.12), 24px space above and below.
+7. Type: body 15px/1.5; secondary 13px --dusk; panel headings 15px weight 600 with their icon 16px and 8px gap; big numbers 34px weight 600 letter-spacing -0.02em; the status headline stays 56px (40px on phones).
+8. Proof panel: the verify command in a code box (mono 12px, padding 12px, radius 10px, wraps), and the Copy and Re-check buttons in one row with 8px gap under it.
+9. Buttons: height 36px, padding 0 16px, radius 999px, 14px weight 500; primary ghost background with black text; secondary transparent with 1px rgba(238,234,248,0.16) border; hover only changes background opacity; focus-visible outline 2px var(--ghost) offset 2px.
+Add a page test that the CSS contains `scrollbar-width: none` and `::-webkit-scrollbar`.
+Run `pnpm --filter @moonlighter/crew exec vitest run src/dashboard --testTimeout=8000 --hookTimeout=8000 --maxWorkers=2 --minWorkers=1` and `npx eslint apps/crew/src/dashboard/page.ts apps/crew/src/dashboard/page.test.ts`.

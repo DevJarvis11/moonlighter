@@ -1,6 +1,26 @@
 import type { ReportData } from "./data.js";
 
 /**
+ * Formats the debt change part of the debt sentence.
+ */
+export function debtPart(before: number, after: number): string {
+  if (after < before) {
+    return `Debt fell from ${String(before)} to ${String(after)} minutes.`;
+  } else if (after > before) {
+    return `Debt rose from ${String(before)} to ${String(after)} minutes.`;
+  } else {
+    return `Debt held at ${String(before)} minutes.`;
+  }
+}
+
+/**
+ * Formats the merged fixes part of the debt sentence.
+ */
+export function mergedPart(merged: number): string {
+  return merged === 1 ? `1 fix merged.` : `${String(merged)} fixes merged.`;
+}
+
+/**
  * Escapes HTML special characters to prevent XSS and rendering issues.
  */
 function escapeHtml(str: string): string {
@@ -10,6 +30,39 @@ function escapeHtml(str: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+/**
+ * Shortens and cleans a reason string for display.
+ * - Collapses whitespace to single spaces
+ * - Removes markdown code fences and backticks
+ * - Truncates to 160 chars with ellipsis if needed
+ */
+export function shortReason(reason: string): string {
+  // Collapse all whitespace runs to single spaces and trim
+  let result = reason.replace(/\s+/g, " ").trim();
+  
+  // Remove markdown code fences (```...```) including language tags
+  result = result.replace(/```[^`]*```/g, "");
+  // Remove any remaining backticks
+  result = result.replace(/`/g, "");
+  
+  // Collapse whitespace again after fence removal
+  result = result.replace(/\s+/g, " ").trim();
+  
+  // Truncate to 160 chars with ellipsis if needed
+  if (result.length > 160) {
+    // Cut at last space at or before position 157
+    const cutPoint = result.lastIndexOf(" ", 157);
+    if (cutPoint > 0) {
+      result = result.slice(0, cutPoint) + "…";
+    } else {
+      // No space found, just cut at 157
+      result = result.slice(0, 157) + "…";
+    }
+  }
+  
+  return result;
 }
 
 export interface Editorial {
@@ -314,13 +367,13 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
         ${debtPaidWidth > 0 ? `<div class="debt-bar-paid"></div>` : ""}
       </div>
       <div class="debt-meta">
-        Debt fell from ${String(data.debtBefore)} to ${String(data.debtAfter)} minutes. ${String(mergedCount)} fixes merged.
+        ${debtPart(data.debtBefore, data.debtAfter)} ${mergedPart(mergedCount)}
       </div>
     </div>
     ` : `
     <div class="debt-section">
       <div class="debt-meta">
-        ${String(mergedCount)} fixes merged
+        ${mergedPart(mergedCount)}
       </div>
     </div>
     `}
@@ -376,7 +429,7 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
                 ${item.prNumber ? `<span class="item-pr-link"><a href="${item.prUrl ?? ""}">#${String(item.prNumber)}</a></span>` : ""}
               </div>
               <div class="item-rule-message">${escapeHtml(item.rule)}: ${escapeHtml(item.message)}</div>
-              ${item.reason ? `<div class="item-reason">${escapeHtml(item.reason)}</div>` : ""}
+              ${item.reason ? `<div class="item-reason">${escapeHtml(shortReason(item.reason))}</div>` : ""}
             </li>
           `).join("")}
         </ul>
@@ -402,7 +455,7 @@ function renderHtml(data: ReportData, editorial: Editorial): string {
                 ${item.prNumber ? `<span class="item-pr-link"><a href="${item.prUrl ?? ""}">#${String(item.prNumber)}</a></span>` : ""}
               </div>
               <div class="item-rule-message">${escapeHtml(item.rule)}: ${escapeHtml(item.message)}</div>
-              ${item.reason ? `<div class="item-reason">${escapeHtml(item.reason)}</div>` : ""}
+              ${item.reason ? `<div class="item-reason">${escapeHtml(shortReason(item.reason))}</div>` : ""}
             </li>
           `).join("")}
         </ul>
@@ -450,9 +503,9 @@ function renderMd(data: ReportData, editorial: Editorial): string {
   md += `## ${editorial.headline}\n\n`;
   
   if (data.debtBefore > 0) {
-    md += `**Debt fell from ${String(data.debtBefore)} to ${String(data.debtAfter)} minutes.** ${String(mergedCount)} fixes merged.\n\n`;
+    md += `**${debtPart(data.debtBefore, data.debtAfter)}** ${mergedPart(mergedCount)}\n\n`;
   } else {
-    md += `**${String(mergedCount)} fixes merged**\n\n`;
+    md += `**${mergedPart(mergedCount)}**\n\n`;
   }
   
   md += `### Merged\n\n`;
@@ -480,7 +533,7 @@ function renderMd(data: ReportData, editorial: Editorial): string {
   if (needsCoffee.length > 0) {
     for (const item of needsCoffee) {
       const link = item.prNumber ? ` [#${String(item.prNumber)}](${item.prUrl ?? ""})` : "";
-      const reason = item.reason ? ` — ${item.reason}` : "";
+      const reason = item.reason ? ` — ${shortReason(item.reason)}` : "";
       md += `- ${item.file}:${String(item.line)} — ${item.rule}: ${item.message}${link}${reason}\n`;
     }
     md += `\n`;
@@ -499,7 +552,7 @@ function renderMd(data: ReportData, editorial: Editorial): string {
     }
     for (const item of data.failed) {
       const link = item.prNumber ? ` [#${String(item.prNumber)}](${item.prUrl ?? ""})` : "";
-      const reason = item.reason ? ` — ${item.reason}` : "";
+      const reason = item.reason ? ` — ${shortReason(item.reason)}` : "";
       md += `- ${item.file}:${String(item.line)} — ${item.rule}: ${item.message}${link}${reason}\n`;
     }
     md += `\n`;

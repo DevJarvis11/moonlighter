@@ -1,0 +1,8 @@
+Finish apps/crew/src/dashboard/page.ts and page.test.ts. Touch no other file except apps/crew/src/dashboard/server.test.ts (item 5). Only use files inside this repository (temporary files go under .test-tmp/), never /tmp. Never run node -e or other inline-code commands. Run only the commands at the end.
+Exact edits:
+1. page.ts ~line 1275: the How it works panel `<div class="tab-panel" id="how-panel" …>` is empty. Put `${explainerHtml()}` inside it.
+2. page.ts ~line 1278: `<style id="explainer-css">` is empty. Put `${explainerCss()}` inside it.
+3. page.ts ~lines 2040-2041: replace the two `onclick="showNightLog(\\'…\\')"` / `onclick="showProof(…)"` links with `<a href="#" data-action="show-log" data-night="' + escapeHtml(night.id) + '">Log</a>` and `<a href="#" data-action="show-proof" data-night="' + escapeHtml(night.id) + '">Proof</a>`, and make the existing delegated click handler call event.preventDefault() and showNightLog(el.dataset.night) / showProof(el.dataset.night) for those actions. Also escape night.id in the Report link.
+4. page.test.ts: three old tests check single-quote spellings that the new page writes with double quotes. Change them to `toContain('new EventSource("/api/stream")')`, `toContain("Debt not measured yet")`, `toContain(" spent")`. Add a test that the output contains "How Moonlighter works" (from explainerHtml) and no `onclick=`.
+5. server.test.ts test "returns 400 for invalid report id": fetch normalises `/reports/../etc/passwd` to `/etc/passwd` (404). Request `/reports/..%2Fetc%2Fpasswd.html` instead and keep expecting 400.
+Commands: `pnpm --filter @moonlighter/crew exec vitest run src/dashboard --testTimeout=8000 --hookTimeout=8000 --maxWorkers=2 --minWorkers=1`, `pnpm -w lint --force`, `pnpm -w typecheck --force`.

@@ -1,0 +1,4 @@
+Two polish fixes in apps/crew/src/dashboard/explainer.ts (and its test). Touch no other file.
+1. Line ~400 sets `text-transform: uppercase` on the "What happens"/"Why" labels. Remove it: labels are sentence case, 12px, --dusk, font-weight 500, no letter-spacing. Add a test that explainerCss() does not contain "uppercase".
+2. In demo 1 the diff <pre> shows every line in the same colour. Render each line as its own <span class="diff-line del"> (lines starting with "-", colour --rose) or <span class="diff-line add"> (lines starting with "+", colour --ghost), display:block, keeping the exact text. Add a test that the HTML contains both `diff-line del` and `diff-line add`.
+Run `pnpm --filter @moonlighter/crew exec vitest run src/dashboard/explainer.test.ts --testTimeout=8000` and `npx eslint apps/crew/src/dashboard/explainer.ts apps/crew/src/dashboard/explainer.test.ts`.

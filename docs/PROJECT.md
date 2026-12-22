@@ -644,7 +644,7 @@ Defaults: 7 hours, $10 budget, 50 items, 4 PRs per hour, heartbeat every 5 minut
 | Scripts | 20 tests for the run-log verifier |
 | CI | GitHub Actions on every push: install, lint, typecheck, tests with coverage, verifier tests, SonarQube Cloud scan |
 
-At the time of writing: **335 tests pass**, coverage on new code is about **88%**, and the SonarQube quality gate on `main` is **passing** with A ratings and no bugs or vulnerabilities.
+At the time of writing: **465 tests pass** (424 crew, 12 database, 9 shared, 20 run-log verifier), coverage on new code is about **88%**, and the SonarQube quality gate on `main` is **passing** with A ratings and no bugs or vulnerabilities.
 
 ## 25. Deployment and operations
 
@@ -696,10 +696,11 @@ The bake-off cost $2.75. Five issues is a small sample, so the lesson that matte
 | 18 Dec | 12-task implementation plan written against Omega's real APIs; Tirion built the monorepo, database, config, integrations, Scout, diff guard and reviewer |
 | 19–20 Dec | Paused |
 | 21 Dec | Fix-issue workflow with checkpoints and resume, night loop, budget, post-merge revert, pull-the-plug demo, first live trial (3 PRs merged), Morning Report, Mission Control, quality gate green, clearer run log and verifier, approval-only rules |
-| 21–22 Dec | Overnight run, at least 6 unattended hours |
+| 21–22 Dec | Night 1: 11 merges, stopped by budget after 3 h 7 min; attempt pacing and the budget hold added |
+| 22 Dec | Night 2: 7-hour unattended run |
 | 23 Dec | Demo video and submission |
 
-**Division of labour.** Tirion wrote all application code, in about 60 headless runs; every prompt and its outcome is in `docs/tirion/`. Claude Code wrote the plan, the prompts, configuration and documentation, reviewed every diff, ran tests and debugged. Review caught real defects, including a reviewer stub that always fell back, a dashboard serving an unawaited promise, reports classifying items by current status, a hard-coded demo password that failed the gate, and a reviewer that approved removing a `yield`.
+**Division of labour.** Tirion wrote all application code, in 83 headless runs; every prompt and its outcome is in `docs/tirion/`. Claude Code wrote the plan, the prompts, configuration and documentation, reviewed every diff, ran tests and debugged. Review caught real defects, including a reviewer stub that always fell back, a dashboard serving an unawaited promise, reports classifying items by current status, a hard-coded demo password that failed the gate, and a reviewer that approved removing a `yield`.
 
 ## 28. Results
 
@@ -707,9 +708,10 @@ The bake-off cost $2.75. Five issues is a small sample, so the lesson that matte
 |---|---|
 | Live trial | 3 issues, 3 PRs merged on the fork ([#1](https://github.com/DevJarvis11/streamlink/pull/1), [#2](https://github.com/DevJarvis11/streamlink/pull/2), [#3](https://github.com/DevJarvis11/streamlink/pull/3)); debt 675 → 655 minutes; $0.27 |
 | Quality gate on this repository | Passing on `main`, coverage about 88% |
-| Tests | 335 passing |
+| Tests | 465 passing (424 crew, 12 database, 9 shared, 20 run-log verifier) |
 | Pull-the-plug | 5 of 5 checks pass |
-| Overnight run | Scheduled for the night of 21 Dec; results to be added here |
+| Night 1 (21 Dec, 22:34 → 01:42 IST) | 42 Tirion attempts; 13 PRs; 11 merged (#4–#13, #15); 2 awaiting approval (#14, #16); 0 reverts; debt 655 → 645 minutes; 20 diffs rejected by the reviewer, 9 failed attempts; stopped by its $6 budget after 3 h 7 min |
+| Night 2 (22 Dec, 10:01 → 17:01 IST) | 7 h 0 min unattended, largest log gap 5 min, `pnpm verify:run` passes; 3 eligible regex issues all parked by the safeguards in the first 3 minutes; then on duty for 7 hours (81 heartbeats, 14 SonarQube scouts); 0 merges, debt held at 645 minutes; $0.63 |
 
 Honest note: PR #1 renamed a constructor keyword argument. Nothing used it, so behaviour did not change, but it was the wrong fix for the rule; the S1845 recipe now forbids renaming parameters.
 
